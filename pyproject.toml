@@ -1,0 +1,22 @@
+[project]
+name = "babynames"
+version = "0.1.0"
+description = "Data pipeline for the Baby Names Explorer web app"
+readme = "README.md"
+authors = [
+    { name = "Jared Miles", email = "dev@jaredmiles.me" }
+]
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+babynames = "babynames:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

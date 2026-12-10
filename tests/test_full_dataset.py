@@ -1,0 +1,119 @@
+"""Checks against the real names/ data. The full build takes a few seconds."""
+
+import gzip
+import json
+import tomllib
+
+import pytest
+
+from babynames.build import shard_for
+from babynames.build import build as run_build
+from babynames.ingest import SEXES, read_all
+
+from .conftest import NAMES_DIR, REPO
+
+MAX_COMPRESSED_FETCH = 100_000  # docs/DESIGN.md §7
+
+
+@pytest.fixture(scope="module")
+def years():
+    return read_all(NAMES_DIR)
+
+
+@pytest.fixture(scope="module")
+def out(years, tmp_path_factory):
+    out = tmp_path_factory.mktemp("data")
+    run_build(years, out)
+    return out
+
+
+def test_every_source_row_round_trips_through_the_shards(years, out):
+    """Decode the shards the way the client will and rebuild every raw row."""
+    meta = json.loads((out / "meta.json").read_text())
+    keys = set(meta["shards"])
+    cache: dict[str, dict] = {}
+    decoded = set()
+    for key in keys:
+        cache[key] = json.loads((out / "names" / f"{key}.json").read_text())
+        for name, by_sex in cache[key].items():
+            assert shard_for(name, keys) == key, f"{name} is in the wrong shard"
+            for sex, s in by_sex.items():
+                assert len(s["c"]) == len(s["r"])
+                for i, (count, rank) in enumerate(zip(s["c"], s["r"])):
+                    assert (count == 0) == (rank == 0)
+                    if count:
+                        decoded.add((s["y0"] + i, name, sex, count, rank))
+
+    source = {
+        (yd.year, name, sex, count, rank)
+        for yd in years
+        for sex in SEXES
+        for rank, (name, count) in enumerate(yd.ranked[sex], 1)
+    }
+    assert len(source) == 2_117_219
+    assert decoded == source
+
+
+def test_meta_totals_match_the_source(years, out):
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["years"] == [1880, 2023]
+    for sex in SEXES:
+        assert meta["totals"][sex] == [yd.total(sex) for yd in years]
+    assert sum(meta["totals"]["F"]) + sum(meta["totals"]["M"]) == 368_636_238
+
+
+def test_search_files_cover_every_name(years, out):
+    meta = json.loads((out / "meta.json").read_text())
+    names = set()
+    for letter in meta["letters"]:
+        rows = json.loads((out / "search" / f"{letter}.json").read_text())
+        assert rows == sorted(rows), f"search/{letter}.json isn't alphabetical"
+        names.update(r[0] for r in rows)
+    assert names == {name for yd in years for sex in SEXES for name, _ in yd.ranked[sex]}
+    top = json.loads((out / "search/top.json").read_text())
+    assert len(top) == 10_000 and {r[0] for r in top} <= names
+
+
+def test_known_values(out):
+    y1880 = json.loads((out / "years/1880.json").read_text())
+    assert y1880["top"]["F"][0] == ["Mary", 7065, None]
+    assert y1880["top"]["M"][0][0] == "John"
+    y2023 = json.loads((out / "years/2023.json").read_text())
+    assert y2023["top"]["F"][0][:2] == ["Olivia", 15270]
+
+
+def test_every_file_fits_the_fetch_budget(out):
+    for path in out.rglob("*.json"):
+        size = len(gzip.compress(path.read_bytes(), compresslevel=9))
+        assert size <= MAX_COMPRESSED_FETCH, f"{path.relative_to(out)} is {size:,} bytes gzipped"
+
+
+# --- the name-family gold set (data/name_families_gold.toml) ---
+
+
+@pytest.fixture(scope="module")
+def gold():
+    with open(REPO / "data/name_families_gold.toml", "rb") as f:
+        return tomllib.load(f)
+
+
+def test_gold_set_names_exist_in_the_data(gold, years):
+    known = {name for yd in years for sex in SEXES for name, _ in yd.ranked[sex]}
+    named = [n for fam in gold["family"] for n in fam["members"]]
+    named += [n for pair in gold["distinct"] for n in pair["names"]]
+    assert sorted(set(named) - known) == []
+
+
+def test_gold_set_is_consistent(gold):
+    family_of: dict[str, int] = {}
+    for i, fam in enumerate(gold["family"]):
+        assert len(fam["members"]) >= 2, fam
+        assert fam["confidence"] in ("sure", "review"), fam
+        for name in fam["members"]:
+            assert name not in family_of, f"{name} is in two families"
+            family_of[name] = i
+    for pair in gold["distinct"]:
+        a, b = pair["names"]
+        assert a != b
+        both = family_of.get(a), family_of.get(b)
+        assert None in both or both[0] != both[1], f"{a}/{b} is marked distinct but shares a family"

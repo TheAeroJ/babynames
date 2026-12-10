@@ -1,0 +1,332 @@
+# Baby Names Explorer: Requirements & Design
+
+**Status:** Draft v0.3 (decisions from review incorporated; see §11) · **Last updated:** 2026-12-09
+
+---
+
+## 1. Summary
+
+A fast, lightweight, static web app for exploring 144 years of U.S. baby-name data from the Social Security Administration. Visitors can look up any name, see how its popularity has changed, compare names, browse any year, find surprising trends, and play a few name games.
+
+**Core architecture:** a Python build step turns the raw `names/yob*.txt` files into small precomputed data shards. A static frontend loads only the shards it needs, so there is **no server and no database at runtime**. The site can be hosted on any static host or CDN.
+
+---
+
+## 2. The data
+
+### 2.1 Source format
+
+Source: SSA national data, *"Tabulated based on Social Security records as of March 3, 2024"* (see `NationalReadMe.pdf`).
+
+- One file per year: `names/yobYYYY.txt`, covering **1880–2023** (144 files).
+- Each row is `name,sex,count`, e.g. `Olivia,F,15270`.
+- Names are 2–15 characters. Sex is `F` or `M`.
+- Rows are sorted by sex, then by count descending, then alphabetically. The row's position within its sex is the official **rank**.
+- **Privacy floor:** a name–sex pair appears in a year's file only if it had **5 or more** occurrences that year.
+
+### 2.2 Dataset profile (measured from the files)
+
+| Metric | Value |
+|---|---|
+| Total rows (name × sex × year) | 2,117,219 |
+| Distinct names | 103,564 |
+| Distinct name–sex series | 115,164 |
+| Names given to both sexes | 11,600 |
+| Total registered births covered | 368.6 M |
+| Name–sex series with fewer than 100 total births | 71,598 (62%), a very long tail |
+| Raw size on disk | 26 MB |
+| Year with the most distinct names | 2008 (35,095) |
+| Rows in 1880 vs. 2023 | 2,000 vs. 31,682 |
+| Share of births going to the top 10 names (F / M) | 1880: 24.6% / 44.2% · 1950: 24.1% / 33.8% · 2023: **7.2% / 7.8%** |
+
+The last row is a good example of the kind of story the app should tell: name diversity has exploded. In 1950, one in three male babies got one of the ten most popular names. Today it is fewer than one in twelve.
+
+### 2.3 Data caveats the UI must communicate
+
+1. **These are SSN registrations, not all births.** Coverage before about 1937 is low and skewed, because people applied for SSNs later in life, so the early years undercount. This is especially true for males. The "births" denominator is therefore always *the sum of listed records for that year and sex*, not true census births.
+2. **Names below the 5-per-year threshold are missing.** Rare names have gaps, and every total is a lower bound.
+3. **Spelling variants are separate names.** Aiden, Aidan, and Ayden are three different names in the data. The data doesn't group them, so the app groups them into **name families** itself, using an algorithm plus manual overrides (§5.8).
+4. **The data says nothing about ethnicity, region, or meaning.** The app should not invent these. Name meanings and origins would require a separate licensed source and are out of scope for v1.
+
+---
+
+## 3. Goals and non-goals
+
+### Goals
+- **Interesting:** surface non-obvious stories, such as fads, sex-flips, one-hit wonders, and the diversity explosion.
+- **Informative:** give honest, correctly normalized numbers with clear caveats.
+- **Fun:** add playful interactions and shareable results.
+- **Fast:** make every interaction feel instant (budgets in §7).
+- **Lightweight:** keep the JS bundle small and avoid running backend infrastructure.
+
+### Non-goals (v1)
+- User accounts, saved lists synced across devices, or comments.
+- State-level or territory data (SSA publishes it separately; possible v2).
+- Name meanings and etymology.
+- Baby-name *recommendations* based on personal data.
+
+---
+
+## 4. Users and core use cases
+
+| Persona | Wants to… |
+|---|---|
+| **Curious visitor** | Look up their own name or a friend's and see how it has changed over time. |
+| **Expecting parent** | Check whether a name is rising or falling, how common it is now, and what similar names are doing. |
+| **Trivia / data nerd** | Browse trends, extremes, and oddities, and share interesting charts. |
+| **Writer / game master** | Find period-appropriate names (e.g., "popular female names in 1925"). |
+
+---
+
+## 5. Functional requirements
+
+Priority: **P0** = MVP, **P1** = fast follow, **P2** = nice-to-have.
+
+### 5.1 Global
+- **R-G1 (P0)** Instant search with type-ahead across all 103k names. Ranking prefers popular names, and results show which sexes use the name.
+- **R-G2 (P0)** Every view has a shareable, bookmarkable URL that encodes its state (name, sex, years, metric).
+- **R-G3 (P0)** Metric toggle wherever relevant: **raw count**, **per million births** (the default for cross-era comparisons), and **rank**.
+- **R-G4 (P0)** Responsive from 360 px phones to desktop, with light and dark themes.
+- **R-G5 (P0)** Accessibility: WCAG 2.2 AA, full keyboard navigation, and a data-table alternative for every chart.
+- **R-G6 (P0)** Sex is labeled **Female / Male** everywhere, matching the source data. Female and male series use consistent colors throughout the app, and the colors never carry the meaning alone.
+- **R-G7 (P1)** Caveat badges and tooltips wherever pre-1937 data or below-threshold gaps affect the chart.
+
+### 5.2 Name profile: `/name/:name` (P0)
+The heart of the app.
+- **Popularity chart** for 1880–2023 with the F and M series overlaid. It shows the selected metric, and hovering a year shows its count, rank, and per-million value.
+- **Headline stats:** total people with the name, peak year (with count and rank), current rank (2023), first year recorded, and % F vs. % M over all time and in 2023.
+- **Trend verdict:** a plain-language label computed from the data, such as *"Rising fast"*, *"Classic (steady for 100+ years)"*, *"Fad (spiked and crashed)"*, *"Comeback"*, *"Vintage, waiting for a revival"*, or *"Sex-flipped (mostly M → mostly F)"*.
+- **"Typical birth year":** the median birth year of everyone given the name, e.g. *"Most people named Gertrude were born around 1915."* (Deferred: a living-population estimate that uses actuarial life tables; see §12.)
+- **Similar trajectories:** 5–10 names whose normalized curves are most similar (precomputed). For example, looking up Jennifer could show Amy, Melissa, and Heather. Members of the name's own family (§5.8) are **excluded**, so the list isn't just respellings (decided, D10).
+- **Name family (P1):** the name's spelling variants (§5.8), with a toggle that charts the whole family's combined popularity.
+
+### 5.3 Compare: `/compare?n=Emma-F,Olivia-F,Liam-M` (P0)
+- Overlay up to 6 name–sex series on one chart with consistent colors.
+- Add or remove names inline, and switch the metric.
+- Show a small table of peak year, total, and 2023 rank for each name.
+
+### 5.4 Year view: `/year/:year` (P0)
+- Top 100 names per sex, with rank movement versus the previous year (▲ ▼ NEW).
+- Biggest climbers and fallers for that year, among names above a minimum volume.
+- Debut names: names appearing for the first time.
+- A "Born in ___?" entry point from the home page. This is a very personal and shareable hook.
+- **(P1)** An animated bar-chart race of the top 10 across a chosen range of decades.
+
+### 5.5 Trends & discoveries: `/discover` (P1)
+Curated, precomputed "story" cards, each linking into the name, year, or compare view:
+- **Diversity explosion:** the share of births going to the top 10 / top 100 names over time, and distinct names per year.
+- **Sex-flippers:** names whose majority sex changed (Leslie, Ashley, Lindsey, and others, all detected from the data).
+- **Most unisex now:** names closest to 50/50 with meaningful volume.
+- **One-hit wonders and fads:** the sharpest spike-and-crash curves, which often line up with pop-culture moments. The app shows the curve and lets users connect it to the moment, rather than claiming a cause.
+- **Comebacks:** names that bottomed out and recovered (old-fashioned revivals).
+- **Letters and sounds:** first-letter and last-letter shares over time (e.g., the rise of male names ending in "-n"), and average name length.
+- **Extinct names:** names popular before 1920 that no longer reach the threshold.
+
+### 5.6 Play: `/play` (P1–P2)
+- **Guess the Decade (P1):** shown a set of five names from one year, guess the decade. Score by distance.
+- **Higher or Lower (P1):** was *Name A* or *Name B* more popular in year Y?
+- **Name Roulette (P2):** a random name with optional filters (era, sex, rarity band, starting letter). Useful for parents and writers.
+- **Shareable result cards (P2):** pre-rendered or client-generated PNG/OG images, e.g. "My name peaked in 1987."
+
+### 5.7 About (P0)
+- Data source, methodology (normalization, rank, trend labels, how name families are formed), caveats, and data vintage.
+
+### 5.8 Name families: spelling-variant grouping (P1)
+The goal is to treat Aiden, Aidan, Ayden, and Aden as one "family" when that is useful, so users can see the combined picture. The groups are formed by an algorithm and corrected with manual overrides. **Precision matters more than recall:** a wrong merge (Mario counted as a form of Maria) is more embarrassing than a missed one.
+
+**Pipeline stage (`babynames families`):**
+1. **Candidates:** only names with **≥ 500 total births** can lead a family (confirmed, D9). Rarer names can join one but never anchor it. For each name, propose candidate variants that meet one of these tests:
+   - the same phonetic key (Double Metaphone primary code, implemented in-house so the build stays stdlib-only);
+   - a Damerau-Levenshtein distance ≤ 1 (≤ 2 for names of 7+ letters), with the same first sound.
+2. **Scoring:** combine three signals: phonetic agreement, edit distance, and **trajectory correlation**. True variants usually rise and fall together (Aiden and Ayden do), while look-alikes such as Mario and Maria do not. Also penalize pairs with very different female/male mixes.
+3. **Grouping without chaining:** the most popular name in each candidate set becomes the **canonical name**. A name joins a family only if it scores directly against the canonical, never through a chain of intermediate names. This stops drift like Mary → Marie → Maria → Mario.
+4. **Overrides:** a version-controlled file, `data/name_families.toml`, applied after the algorithm:
+   ```toml
+   [[merge]]           # force these names into one family
+   names = ["Catherine", "Katherine", "Kathryn", "Katharine"]
+   canonical = "Katherine"
+
+   [[split]]           # never group these, regardless of score
+   names = ["Maria", "Mario"]
+
+   [[exclude]]         # never assign this name to any family
+   names = ["Jean"]
+   ```
+5. **Review tooling:**
+   - The build prints a diff of families that changed since the last build.
+   - `babynames families review --name Aiden` explains why each member was included or rejected.
+   - A CSV lists borderline pairs, sorted by birth volume, so the overrides file can be curated efficiently starting with the names people will actually look up.
+6. **Evaluation:** a hand-labeled gold set, [`data/name_families_gold.toml`](../data/name_families_gold.toml), is kept in the repo. The tests report precision and recall against it and fail if **pairwise precision drops below 95%** (confirmed, D9).
+   - **`[[family]]` entries** list the true members of a family. Every pair of members counts as a positive.
+   - **`[[distinct]]` entries** are hard negatives: look-alike pairs that must never share a family, such as Maria/Mario, Frances/Francis, and Kate/Katie.
+   - Each family is tagged `confidence = "sure"` or `"review"`. Precision is reported overall and on the "sure" subset alone.
+   - **Labeling rule:** a family is *one name spelled different ways*. Nicknames, forms in other languages, female/male counterparts, and names that only look alike are all excluded.
+   - The first draft has 176 families (527 names) and 60 distinct pairs. It was generated from the data and is awaiting your review.
+
+**In the UI:**
+- The name page shows its family, links to each member, and has a "show family combined" chart toggle.
+- Compare accepts families as series.
+- (P2) The year view can optionally rank families instead of exact spellings. Rankings can change noticeably when spellings are combined, which could make a good Discover story.
+- Families are always labeled as *estimated groupings*. The about page explains the method.
+
+---
+
+## 6. Architecture
+
+```
+names/yob*.txt ──► Python build pipeline (src/babynames) ──► web/static/data/*.json
+                                                                  │
+                         Static frontend (Vite) ◄─────────────────┘
+                                  │
+                          Static host / CDN (no backend)
+```
+
+### 6.1 Why a static, precomputed design
+- The data is **historical and immutable**. It changes only when SSA publishes a new year.
+- The questions it answers are predictable and can be computed ahead of time.
+- Shipping the whole dataset (26 MB raw) or an in-browser SQL engine (DuckDB-WASM is several MB) would break the "lightweight" goal. Precomputed shards keep each view's payload to a few tens of KB.
+- Running no server means no cost, no scaling problems, and nothing to keep up.
+
+### 6.2 Build pipeline (Python, in `src/babynames`)
+Use the existing uv project with a CLI entry point (`babynames build`). Start with stdlib only. Add `polars` only if build time becomes painful; for 2.1 M rows, stdlib should finish in seconds.
+
+Steps:
+1. **Ingest and validate:** parse all files and assert the expected invariants (format, years, counts ≥ 5, sort order). The build fails loudly on anomalies.
+2. **Year totals:** for each year and sex, compute the summed counts and the number of distinct names. These are the normalization denominators.
+3. **Series:** for each name–sex pair, build a dense array of counts from its first year to its last, with 0 for years below the threshold. Store ranks in the same way.
+4. **Derived stats:** total, peak, median birth year, % F, trend label, similarity vectors, and similar-name lists (cosine similarity on log per-million curves; use approximate nearest neighbor search or brute force restricted to names with enough volume).
+5. **Rankings and stories:** per-year top lists and movers, plus the story datasets for `/discover`.
+6. **Emit** compact JSON. `meta.json` carries a `version` hash of all outputs for cache-busting, and the build is deterministic: the same input always gives the same bytes.
+7. **Compress** (`babynames compress <site dir>`): after the frontend build, write `.gz` and `.zst` copies of every text asset over 1 KB. Both use only the standard library (`gzip`, and `compression.zstd` from Python 3.14+). Brotli would need a third-party package, and zstd compresses about as well; browsers without zstd support fall back to gzip.
+
+**M0 result:** the build reads and validates all 2,117,219 rows and writes 1,477 files in about 3 seconds.
+
+### 6.3 Data artifacts (built in M0)
+
+| File | Contents | Measured size (gzip) | Loaded when |
+|---|---|---|---|
+| `meta.json` | Year range, per-year totals and distinct counts, vintage, version, shard list | ~4 KB | App start |
+| `search/top.json` | The 10k most popular names as `[name, F total, M total]`, alphabetical | 72 KB | App start (idle) |
+| `search/{a..z}.json` | All names, one file per first letter, same row format | ≤ 55 KB each | Typing a rare name |
+| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,305 shards) | median 4 KB, max 70 KB | Opening a name |
+| `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
+| `stories/*.json` | Precomputed discovery datasets | ~5–30 KB each | Discover cards |
+| `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
+
+`stories/` and `games/` are planned for M2 and M3.
+
+**Series encoding:** `{"Mary": {"F": {"y0": 1880, "c": [7065, ...], "r": [1, ...]}, "M": {...}}}`. `c` holds counts and `r` official ranks, densely from `y0` to the series' last year, with 0/0 for years below the threshold. Ranks are stored because the client can't recompute them without every name. Per-million values are derived on the client from the `meta.json` totals.
+
+**Shard lookup:** names are grouped by their first two letters. A group over 200 KB uncompressed is split by the next letter, repeatedly; for example `mar` → `mary`. The client lowercases the name and uses the **longest key in `meta.shards` that is a prefix of it**.
+
+**Movers:** climbers and fallers are names ranked in the top 1,000 (this year for climbers, last year for fallers), ordered by the ratio between their two ranks. This favors big relative jumps, such as 1,666 → 806 or 11 → 6. Debuts are names appearing for the first time for that sex.
+
+### 6.4 Frontend
+- **Framework (decided):** **SvelteKit** (Svelte 5) with `adapter-static`, Vite, and TypeScript. The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.
+- **Learning-friendly code:** you are new to Svelte, so the code should also teach it:
+  - Use idiomatic **Svelte 5 runes** (`$state`, `$derived`, `$effect`, `$props`) throughout, with no legacy Svelte 4 syntax.
+  - Keep components small and single-purpose.
+  - Add a short comment the first time each Svelte concept appears in the codebase.
+  - Keep `docs/svelte-notes.md` as a running learning log of each concept, where it is used, and links to the official tutorial.
+  - Introduce concepts in milestone order: components and props → runes and reactivity → routing and `load` functions → stores and context → transitions and actions.
+- **Routing:** client-side routes with pre-rendered HTML shells for `/`, `/about`, `/discover`, and the top ~1,000 name pages. This helps SEO and link previews.
+- **Charts:** **uPlot** (~45 KB, very fast canvas time series) for the main popularity charts, and hand-written SVG for sparklines, bars, and small multiples. Avoid heavy general-purpose charting libraries.
+- **State:** the URL is the source of truth for view state. `localStorage` holds only conveniences (theme, recent searches, game best scores).
+- **Search:** in-memory prefix matching over the sorted name list, plus a small fuzzy fallback (edit distance ≤ 1) for typos. This needs no library.
+- **Caching:** a service worker caches data shards (stale-while-revalidate) for instant repeat visits and basic offline use. This is P1.
+- **Styling:** plain CSS with custom properties as design tokens, and no CSS framework. One accent color per sex series, plus colorblind-safe palettes for compare.
+
+### 6.5 Hosting
+**Phase 1 (decided): homelab, for family and friends.**
+- Package the site as a small Docker image running **Caddy** with `file_server { precompressed zstd gzip }`, which serves the build's `.zst`/`.gz` files directly. Alternatively, a plain Caddy or nginx config can point at the `build/` directory.
+- **Remote access through Pangolin** (decided, D8). Pangolin already runs on a VPS that is tunneled to the homelab, so the site is exposed as a Pangolin resource:
+  - Pangolin handles the public hostname and TLS, so Caddy serves plain HTTP inside the homelab and needs no certificates.
+  - The site gets its own subdomain, so the base path can stay `/`.
+  - Pangolin's built-in access controls (SSO, password, PIN, or email whitelist) can limit access to family and friends until a public launch. Turning them off is how the site "goes public" without moving it.
+  - Check that the `Content-Encoding` and `Cache-Control` headers survive the proxy unchanged.
+- Deploying is manual: `babynames build && npm run build && docker compose up -d --build`. The deploy steps are documented in the README.
+- Keep the site's base path configurable (SvelteKit `paths.base`) so it can run under a subpath such as `homelab.local/names/`.
+
+**Phase 2 (later): public hosting.** Any static host works, such as Cloudflare Pages, Netlify, GitHub Pages, or S3+CloudFront. Moving should not require code changes, so nothing should depend on homelab-only behavior.
+
+Requirements in both phases:
+- Serve the precompressed `.zst`/`.gz` files with the correct `Content-Encoding`.
+- Use long-lived immutable caching for hashed assets and data.
+- Use an SPA fallback for routes that are not pre-rendered.
+
+---
+
+## 7. Non-functional requirements
+
+| Area | Requirement |
+|---|---|
+| **Initial load** | JS ≤ 80 KB gzipped on the critical path, LCP ≤ 1.5 s on a mid-tier phone over 4G, Lighthouse performance ≥ 95 |
+| **Interaction** | Type-ahead results ≤ 50 ms after a keystroke; name view renders ≤ 300 ms after selection on a cold shard and ≤ 50 ms on a warm one |
+| **Payload** | No single data fetch > 100 KB compressed (enforced by a test); a typical name view fetches ≤ 1 shard |
+| **Accessibility** | WCAG 2.2 AA, respects `prefers-reduced-motion`, table alternatives for charts |
+| **Browser support** | Last 2 versions of evergreen browsers, iOS Safari 16+ |
+| **Privacy** | No third-party trackers. Analytics are deferred (P2). If added later, use a cookieless, self-hostable option such as Umami, Plausible, or GoatCounter; this fits the homelab well |
+| **Correctness** | Pipeline output is verified against the raw files in tests (§9) |
+| **Maintainability** | Data refresh is **manual** (decided): drop in `yobYYYY.txt`, run `babynames build`, review the families diff, and redeploy. Nothing else needs to change, and the README documents the steps |
+
+---
+
+## 8. UX and visual design direction
+
+- **Tone:** warm, playful, and trustworthy, like a modern almanac rather than a dashboard.
+- **Home page:** one big search box ("What's your name?"), a "Born in ___?" year picker, and a rotating row of story cards (e.g. *"In 1950, a third of male babies got a top-10 name. In 2023, fewer than 1 in 12 did."*).
+- **Name page layout:** the name set in large display type, a one-line trend verdict, the full-width chart, a stat tiles row, and then the similar names and name family sections.
+- **Charts:** clean axes, era annotations (world wars, baby boom) as light background bands, and direct labels instead of legends where possible.
+- **Microinteractions:** chart lines draw in on load (unless reduced motion is on), plus subtle confetti when a game score beats the player's personal best.
+- **Empty and edge states:** "No babies were recorded with this name (it may have had fewer than 5 per year)", suggestions for misspellings, and an explanation when a series has gaps.
+
+---
+
+## 9. Testing strategy
+
+- **Pipeline (pytest):**
+  - Per-year sums equal the raw file sums.
+  - Ranks match the order in the raw files, including alphabetical tie-breaking.
+  - Every series round-trips: decoding the shards gives back exactly the 2,117,219 source rows.
+  - Golden-file snapshot tests for a handful of names (Mary, Linda, Jennifer, Liam, Leslie).
+- **Frontend unit (Vitest):** metric derivation, search ranking, URL state encoding and decoding, and trend-label logic.
+- **End-to-end (Playwright):** search → name → compare → share URL round-trip; year view; one game loop.
+- **Performance budget in CI:** bundle size check and Lighthouse CI against the budgets in §7.
+
+---
+
+## 10. Milestones
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
+| **M1: MVP** | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
+| **M2: Discover + families** | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
+| **M3: Play & polish** | Games, share cards, service worker, bar-chart race | P1 complete |
+| **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
+
+---
+
+## 11. Decisions and open questions
+
+### Decided (2026-12-09)
+| # | Topic | Decision |
+|---|---|---|
+| D1 | Framework | SvelteKit (Svelte 5) with a static adapter. The code should double as a way to learn Svelte (§6.4). |
+| D2 | Hosting | Start in the homelab for family and friends (Docker + Caddy); move to public hosting later (§6.5). |
+| D3 | Analytics | Low priority (P2). If added, use a cookieless, self-hosted tool. |
+| D4 | Living-population estimates | Deferred as a reach goal because there is no data source yet (§12). |
+| D5 | Spelling variants | Group algorithmically, with manual overrides (§5.8). |
+| D6 | Sex labels | Female / Male. |
+| D7 | Data refresh | Manual. |
+| D8 | Homelab access | Exposed as a resource through Pangolin (a VPS tunneled to the homelab). Pangolin handles TLS and access control (§6.5). |
+| D9 | Name family thresholds | ≥ 500 total births to lead a family; ≥ 95% pairwise precision on the gold set. The gold set was drafted by Claude and is awaiting review. |
+| D10 | Similar trajectories | Exclude the name's own family members. |
+
+### Still open
+- **Q11. Gold-set review:** confirm or correct the 20 families marked `review` in `data/name_families_gold.toml`. These are mostly judgment calls about names used for both sexes (Riley/Rylee, Jordan/Jordyn) and pronunciation (Camila/Camilla, Steven/Stephen).
+
+## 12. Future / reach goals
+- **Living-population estimates** ("How many Gertrudes are alive today?", "median age of living Lindas"). These need survival probabilities by birth year and sex. A possible source to evaluate is the **SSA Office of the Chief Actuary cohort life tables** (Actuarial Study No. 120, *Life Tables for the United States Social Security Area 1900–2100*). It is public and matches this dataset's SSA origin, but it would need to be extracted and checked. The estimates would be labeled clearly as modeled.
+- **State-level data** (SSA publishes it separately).
+- **Analytics dashboard** (D3).

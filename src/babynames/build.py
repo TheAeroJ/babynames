@@ -1,0 +1,245 @@
+"""Turn the validated year files into the static JSON files the web app loads.
+
+Output layout (see docs/DESIGN.md §6.3), all paths relative to the output directory:
+
+    meta.json               year range, per-year totals, shard list, data version
+    search/top.json         the most popular names, for instant type-ahead
+    search/{a..z}.json      every name, one file per first letter
+    names/{prefix}.json     full year-by-year series for names starting with prefix
+    years/{year}.json       top 100, climbers, fallers and debuts for one year
+
+Search rows are ``[name, female_total, male_total]``, sorted alphabetically.
+
+A name shard looks like::
+
+    {"Mary": {"F": {"y0": 1880, "c": [7065, ...], "r": [1, ...]}, "M": {...}}}
+
+``c`` and ``r`` hold the count and the official rank for each year from ``y0`` through
+the series' last year. A 0 in both means the name was below the 5-per-year floor that year.
+
+To find a name's shard, the client lowercases the name and picks the longest key in
+``meta.shards`` that is a prefix of it (see ``shard_for``).
+"""
+
+import hashlib
+import json
+import shutil
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .ingest import SEXES, YearData
+
+SCHEMA_VERSION = 1
+# Update this by hand during each manual data refresh. The date comes from NationalReadMe.pdf.
+SOURCE_VINTAGE = "2024-03-03"
+
+SEARCH_TOP_N = 10_000
+YEAR_TOP_N = 100
+MOVERS_N = 10
+MOVERS_MAX_RANK = 1000  # only names ranked this high (in the relevant year) count as movers
+# Uncompressed size before a 2-letter shard is split by its third letter, and so on.
+# Numeric JSON compresses roughly 3x, so this keeps each fetch under the
+# 100 KB compressed budget in docs/DESIGN.md §7.
+SHARD_MAX_BYTES = 200_000
+
+
+@dataclass(slots=True)
+class Series:
+    y0: int
+    counts: list[int] = field(default_factory=list)
+    ranks: list[int] = field(default_factory=list)
+
+    @property
+    def total(self) -> int:
+        return sum(self.counts)
+
+    def to_json(self) -> dict:
+        return {"y0": self.y0, "c": self.counts, "r": self.ranks}
+
+
+def build_series(years: list[YearData]) -> dict[str, dict[str, Series]]:
+    """Return name -> sex -> dense Series, with 0 for years the name is absent."""
+    series: dict[str, dict[str, Series]] = defaultdict(dict)
+    for yd in years:
+        for sex in SEXES:
+            for rank, (name, count) in enumerate(yd.ranked[sex], 1):
+                s = series[name].get(sex)
+                if s is None:
+                    s = series[name][sex] = Series(yd.year)
+                gap = yd.year - (s.y0 + len(s.counts))
+                if gap:
+                    s.counts.extend([0] * gap)
+                    s.ranks.extend([0] * gap)
+                s.counts.append(count)
+                s.ranks.append(rank)
+    return dict(series)
+
+
+def _dumps(obj) -> str:
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=True)
+
+
+def plan_shards(sizes: dict[str, int], max_bytes: int = SHARD_MAX_BYTES) -> dict[str, list[str]]:
+    """Group lowercase names into shards keyed by prefix.
+
+    Names are grouped by their first two letters. A group larger than ``max_bytes``
+    is split by the next letter, and so on. A name exactly as long as a split
+    prefix stays in that prefix's shard. This makes "longest matching key" the
+    right lookup rule.
+    """
+    plan: dict[str, list[str]] = {}
+
+    def place(prefix: str, names: list[str]) -> None:
+        if sum(sizes[n] for n in names) <= max_bytes or all(len(n) <= len(prefix) for n in names):
+            plan[prefix] = names
+            return
+        k = len(prefix) + 1
+        stay = [n for n in names if len(n) < k]
+        if stay:
+            plan[prefix] = stay
+        groups: dict[str, list[str]] = defaultdict(list)
+        for n in names:
+            if len(n) >= k:
+                groups[n[:k]].append(n)
+        for sub in sorted(groups):
+            place(sub, groups[sub])
+
+    top: dict[str, list[str]] = defaultdict(list)
+    for n in sorted(sizes):
+        top[n[:2]].append(n)
+    for prefix in sorted(top):
+        place(prefix, top[prefix])
+    return plan
+
+
+def shard_for(name: str, keys: set[str]) -> str:
+    """The client's lookup rule: the longest shard key that is a prefix of the name."""
+    lower = name.lower()
+    for k in range(len(lower), 1, -1):
+        if lower[:k] in keys:
+            return lower[:k]
+    raise KeyError(name)
+
+
+def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[str, str], int]) -> dict:
+    out: dict = {
+        "year": yd.year,
+        "total": {sex: yd.total(sex) for sex in SEXES},
+        "distinct": {sex: len(yd.ranked[sex]) for sex in SEXES},
+        "top": {},
+        "climbers": {},
+        "fallers": {},
+        "debuts": {},
+    }
+    for sex in SEXES:
+        rows = yd.ranked[sex]
+        cur_rank = {name: r for r, (name, _) in enumerate(rows, 1)}
+        prev_rank = {name: r for r, (name, _) in enumerate(prev.ranked[sex], 1)} if prev else {}
+
+        # [name, count, previous rank or null]; the rank is the row's position.
+        out["top"][sex] = [[name, count, prev_rank.get(name)] for name, count in rows[:YEAR_TOP_N]]
+
+        if prev is None:  # the first year has nothing to compare against
+            out["climbers"][sex] = out["fallers"][sex] = out["debuts"][sex] = None
+            continue
+
+        counts = dict(rows)
+        both = [n for n in cur_rank if n in prev_rank]
+        # Rows: [name, rank, previous rank, count]. Ratios favor big relative jumps.
+        climbers = [n for n in both if cur_rank[n] <= MOVERS_MAX_RANK and prev_rank[n] > cur_rank[n]]
+        climbers.sort(key=lambda n: (-prev_rank[n] / cur_rank[n], cur_rank[n]))
+        fallers = [n for n in both if prev_rank[n] <= MOVERS_MAX_RANK and cur_rank[n] > prev_rank[n]]
+        fallers.sort(key=lambda n: (-cur_rank[n] / prev_rank[n], prev_rank[n]))
+        out["climbers"][sex] = [[n, cur_rank[n], prev_rank[n], counts[n]] for n in climbers[:MOVERS_N]]
+        out["fallers"][sex] = [[n, cur_rank[n], prev_rank[n], counts[n]] for n in fallers[:MOVERS_N]]
+
+        # Rows are already in rank order, so the first matches are the biggest debuts.
+        out["debuts"][sex] = [
+            [name, count] for name, count in rows if first_year[(name, sex)] == yd.year
+        ][:MOVERS_N]
+    return out
+
+
+@dataclass(slots=True)
+class BuildReport:
+    files: int
+    shards: int
+    largest_shard: tuple[str, int]
+    version: str
+
+
+def build(years: list[YearData], out_dir: Path) -> BuildReport:
+    _prepare_out_dir(out_dir)
+    series = build_series(years)
+    outputs: dict[str, str] = {}  # relative path -> JSON text
+
+    # --- name shards ---
+    entries = {name: _dumps({sex: s.to_json() for sex, s in by_sex.items()}) for name, by_sex in series.items()}
+    by_lower = {name.lower(): name for name in series}
+    plan = plan_shards({lower: len(entries[name]) + len(name) + 4 for lower, name in by_lower.items()})
+    for key, lowers in plan.items():
+        body = ",".join(f'"{by_lower[n]}":{entries[by_lower[n]]}' for n in lowers)
+        outputs[f"names/{key}.json"] = "{" + body + "}"
+
+    # --- search ---
+    totals = {
+        name: [by_sex[sex].total if sex in by_sex else 0 for sex in SEXES]
+        for name, by_sex in series.items()
+    }
+    rows = [[name, *totals[name]] for name in sorted(series)]
+    popular = sorted(rows, key=lambda r: (-(r[1] + r[2]), r[0]))[:SEARCH_TOP_N]
+    outputs["search/top.json"] = _dumps(sorted(popular))
+    by_letter: dict[str, list] = defaultdict(list)
+    for row in rows:
+        by_letter[row[0][0].lower()].append(row)
+    for letter, letter_rows in by_letter.items():
+        outputs[f"search/{letter}.json"] = _dumps(letter_rows)
+
+    # --- years ---
+    first_year = {(name, sex): s.y0 for name, by_sex in series.items() for sex, s in by_sex.items()}
+    for i, yd in enumerate(years):
+        prev = years[i - 1] if i else None
+        outputs[f"years/{yd.year}.json"] = _dumps(_year_summary(yd, prev, first_year))
+
+    # --- meta ---
+    # Hash the outputs, so the version changes exactly when any served data changes.
+    digest = hashlib.sha256()
+    for path in sorted(outputs):
+        digest.update(path.encode())
+        digest.update(outputs[path].encode())
+    version = digest.hexdigest()[:12]
+    outputs["meta.json"] = _dumps(
+        {
+            "schema": SCHEMA_VERSION,
+            "version": version,
+            "source": "U.S. Social Security Administration, national baby names",
+            "vintage": SOURCE_VINTAGE,
+            "years": [years[0].year, years[-1].year],
+            "totals": {sex: [yd.total(sex) for yd in years] for sex in SEXES},
+            "distinct": {sex: [len(yd.ranked[sex]) for yd in years] for sex in SEXES},
+            "shards": sorted(plan),
+            "letters": sorted(by_letter),
+        }
+    )
+
+    for rel, text in outputs.items():
+        path = out_dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="ascii")
+
+    largest = max((k for k in outputs if k.startswith("names/")), key=lambda k: len(outputs[k]))
+    return BuildReport(len(outputs), len(plan), (largest, len(outputs[largest])), version)
+
+
+def _prepare_out_dir(out_dir: Path) -> None:
+    """Empty the output directory so stale shards don't linger.
+
+    To avoid deleting the wrong thing, only a missing or empty directory, or one
+    holding a previous build (it has a meta.json), is cleared.
+    """
+    if out_dir.exists():
+        if any(out_dir.iterdir()) and not (out_dir / "meta.json").is_file():
+            raise SystemExit(f"refusing to clear {out_dir}: it isn't empty and has no meta.json from a previous build")
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)

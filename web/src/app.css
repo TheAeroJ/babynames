@@ -1,0 +1,168 @@
+/* Global design tokens and base styles. Component-specific styles live inside each
+   .svelte file's <style> block, which Svelte scopes to that component automatically. */
+
+:root {
+	color-scheme: light;
+	--bg: #faf8f5;
+	--surface: #ffffff;
+	--ink: #191919;
+	--ink-2: #5f5a54;
+	--line: #e7e2da;
+	--grid: #efebe5;
+	--accent: #5b3fd6;
+	--accent-soft: #ece8fc;
+	--up: #0b7a20;
+	--down: #c23334;
+
+	/* Chart colors (validated palette, see docs/DESIGN.md §6.4). Female and male always use
+	   the same two hues, and every chart also has labels or a legend so color isn't the only cue. */
+	--sex-F: #f47230;
+	--sex-M: #257de0;
+	--series-1: #257de0;
+	--series-2: #f47230;
+	--series-3: #00b894;
+	--series-4: #f2a600;
+	--series-5: #ee7fac;
+	--series-6: #008a17;
+
+	--font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+	--radius: 10px;
+	--shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.05);
+	--page-width: 1080px;
+}
+
+/* Dark values, for both the OS setting and an explicit data-theme="dark". */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		color-scheme: dark;
+		--bg: #0f0f0f;
+		--surface: #191919;
+		--ink: #efefef;
+		--ink-2: #a39d96;
+		--line: #2e2c2a;
+		--grid: #262524;
+		--accent: #a594f5;
+		--accent-soft: #26213d;
+		--up: #3ec455;
+		--down: #f07070;
+		--sex-F: #e76624;
+		--sex-M: #338ced;
+		--series-1: #338ced;
+		--series-2: #e76624;
+		--series-3: #00a888;
+		--series-4: #d28e05;
+		--series-5: #e24d8b;
+		--series-6: #0aac23;
+		--shadow: none;
+	}
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--bg: #0f0f0f;
+	--surface: #191919;
+	--ink: #efefef;
+	--ink-2: #a39d96;
+	--line: #2e2c2a;
+	--grid: #262524;
+	--accent: #a594f5;
+	--accent-soft: #26213d;
+	--up: #3ec455;
+	--down: #f07070;
+	--sex-F: #e76624;
+	--sex-M: #338ced;
+	--series-1: #338ced;
+	--series-2: #e76624;
+	--series-3: #00a888;
+	--series-4: #d28e05;
+	--series-5: #e24d8b;
+	--series-6: #0aac23;
+	--shadow: none;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font-family: var(--font-body);
+	line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-display);
+	line-height: 1.15;
+	font-weight: 600;
+	margin: 0 0 0.5em;
+}
+
+a {
+	color: var(--accent);
+	text-underline-offset: 2px;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+.card {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+	padding: 1.25rem;
+}
+
+.muted {
+	color: var(--ink-2);
+}
+
+.num {
+	font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* A small coloured dash that identifies a sex or series next to its label. */
+.key {
+	display: inline-block;
+	width: 14px;
+	height: 3px;
+	border-radius: 2px;
+	vertical-align: middle;
+	margin-right: 6px;
+	background: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		animation: none !important;
+		transition: none !important;
+	}
+}

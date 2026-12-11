@@ -1,0 +1,57 @@
+// Shapes of the JSON files written by the Python pipeline (src/babynames/build.py).
+
+export type Sex = 'F' | 'M';
+export const SEXES: readonly Sex[] = ['F', 'M'];
+export const SEX_LABEL: Record<Sex, string> = { F: 'Female', M: 'Male' };
+
+/** data/meta.json */
+export interface Meta {
+	schema: number;
+	/** Hash of all data files; changes whenever any of them does. */
+	version: string;
+	source: string;
+	vintage: string;
+	/** [first year, last year], inclusive. */
+	years: [number, number];
+	/** Sum of all listed births, per sex, one entry per year starting at years[0]. */
+	totals: Record<Sex, number[]>;
+	/** Number of distinct names, per sex, one entry per year. */
+	distinct: Record<Sex, number[]>;
+	/** Shard keys; see shardFor() in names.ts. */
+	shards: string[];
+	/** First letters that have a search/{letter}.json file. */
+	letters: string[];
+}
+
+/** One name's history for one sex. c[i] and r[i] are the count and rank in year y0 + i; 0 = not listed. */
+export interface Series {
+	y0: number;
+	c: number[];
+	r: number[];
+}
+
+/** A name's series for each sex it has been given to. */
+export type NameData = Partial<Record<Sex, Series>>;
+
+/** search/*.json rows: [name, total female births, total male births]. */
+export type SearchRow = [name: string, f: number, m: number];
+
+/** [name, count, previous year's rank or null if not listed then]. Rank is the row's position. */
+export type TopRow = [name: string, count: number, prevRank: number | null];
+/** [name, rank, previous rank, count] */
+export type MoverRow = [name: string, rank: number, prevRank: number, count: number];
+/** [name, count] */
+export type DebutRow = [name: string, count: number];
+
+/** data/years/{year}.json. Climbers, fallers and debuts are null for the first year. */
+export interface YearSummary {
+	year: number;
+	total: Record<Sex, number>;
+	distinct: Record<Sex, number>;
+	top: Record<Sex, TopRow[]>;
+	climbers: Record<Sex, MoverRow[] | null>;
+	fallers: Record<Sex, MoverRow[] | null>;
+	debuts: Record<Sex, DebutRow[] | null>;
+}
+
+export type Metric = 'count' | 'perMillion' | 'rank';

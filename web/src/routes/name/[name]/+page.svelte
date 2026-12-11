@@ -1,0 +1,242 @@
+<script lang="ts">
+	import NameChart from '#lib/components/NameChart.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
+	import { formatCount, formatPercent, formatRank } from '#lib/format.ts';
+	import { femaleShare, sexStats, totalBirths, typicalBirthYear, dominantSex } from '#lib/names.ts';
+	import { SEX_LABEL, SEXES } from '#lib/types.ts';
+	import { metricFrom, updateQuery } from '#lib/url.ts';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import type { PageProps } from './$types';
+
+	// SVELTE(KIT): `data` is whatever +page.ts's load function returned, fully typed.
+	let { data }: PageProps = $props();
+
+	let latestYear = $derived(data.meta.years[1]);
+	let metric = $derived(metricFrom(page.url));
+
+	// Everything below is derived from `data`, so navigating from one name to another (which
+	// gives this same component new data) updates the whole page.
+	let found = $derived(data.data);
+	let lines = $derived(
+		found
+			? SEXES.filter((sex) => found[sex]).map((sex) => ({
+					key: sex,
+					label: SEX_LABEL[sex],
+					color: `var(--sex-${sex})`,
+					sex,
+					series: found[sex]!
+				}))
+			: []
+	);
+	let stats = $derived(lines.map((l) => ({ sex: l.sex, ...sexStats(l.series, data.meta) })));
+	let main = $derived(found ? stats.find((s) => s.sex === dominantSex(found))! : null);
+	let share = $derived(found ? femaleShare(found) : 0);
+	let shareText = $derived(
+		share === 1
+			? 'all female'
+			: share === 0
+				? 'all male'
+				: share >= 0.995
+					? 'almost all female'
+					: share <= 0.005
+						? 'almost all male'
+						: share >= 0.5
+					? `${formatPercent(share)} female`
+					: `${formatPercent(1 - share)} male`
+	);
+</script>
+
+<svelte:head>
+	<title>{data.name} · Baby Names Explorer</title>
+</svelte:head>
+
+{#if found && main}
+	<header class="hero">
+		<h1>{data.name}</h1>
+		<p class="lede">
+			<strong class="num">{formatCount(totalBirths(found))}</strong> babies named {data.name} since
+			{Math.min(...stats.map((s) => s.firstYear))}, {shareText}. Most were born around
+			<a href={resolve('/year/[year]', { year: String(typicalBirthYear(found)) })}
+				>{typicalBirthYear(found)}</a
+			>.
+		</p>
+	</header>
+
+	<section class="tiles" aria-label="Highlights">
+		<div class="tile card">
+			<div class="label">Rank in {latestYear}</div>
+			<div class="value num">{main.latestRank ? formatRank(main.latestRank) : '—'}</div>
+			<div class="note muted">
+				{main.latestRank ? `among ${SEX_LABEL[main.sex].toLowerCase()} names` : 'not listed'}
+			</div>
+		</div>
+		<div class="tile card">
+			<div class="label">Peak year</div>
+			<div class="value num">
+				<a href={resolve('/year/[year]', { year: String(main.peak.year) })}>{main.peak.year}</a>
+			</div>
+			<div class="note muted">{formatCount(main.peak.count)} babies</div>
+		</div>
+		<div class="tile card">
+			<div class="label">Best rank</div>
+			<div class="value num">{formatRank(main.bestRank.rank)}</div>
+			<div class="note muted">first reached in {main.bestRank.year}</div>
+		</div>
+		<div class="tile card">
+			<div class="label">Typical birth year</div>
+			<div class="value num">{typicalBirthYear(found)}</div>
+			<div class="note muted">half were born before, half after</div>
+		</div>
+	</section>
+
+	<section class="card" aria-labelledby="chart-heading">
+		<h2 id="chart-heading" class="visually-hidden">Popularity over time</h2>
+		<!-- SVELTE: a "function binding" (getter, setter) lets the chart read the metric from the
+		     URL and write changes back to the URL, instead of to a local variable. -->
+		<NameChart
+			{lines}
+			meta={data.meta}
+			bind:metric={() => metric, (m) => updateQuery(page.url, { m: m === 'perMillion' ? null : m })}
+		/>
+	</section>
+
+	<section class="details">
+		<h2>By sex</h2>
+		<div class="table-wrap">
+			<table>
+				<thead>
+					<tr>
+						<td></td>
+						{#each stats as s (s.sex)}
+							<th scope="col"><span class="key" style:color="var(--sex-{s.sex})"></span>{SEX_LABEL[s.sex]}</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<th scope="row">Babies</th>
+						{#each stats as s (s.sex)}<td class="num">{formatCount(s.total)}</td>{/each}
+					</tr>
+					<tr>
+						<th scope="row">First listed</th>
+						{#each stats as s (s.sex)}<td class="num">{s.firstYear}</td>{/each}
+					</tr>
+					<tr>
+						<th scope="row">Peak year</th>
+						{#each stats as s (s.sex)}
+							<td class="num">{s.peak.year} <span class="muted">({formatCount(s.peak.count)})</span></td>
+						{/each}
+					</tr>
+					<tr>
+						<th scope="row">Best rank</th>
+						{#each stats as s (s.sex)}
+							<td class="num">{formatRank(s.bestRank.rank)} <span class="muted">({s.bestRank.year})</span></td>
+						{/each}
+					</tr>
+					<tr>
+						<th scope="row">Rank in {latestYear}</th>
+						{#each stats as s (s.sex)}
+							<td class="num">{s.latestRank ? formatRank(s.latestRank) : 'not listed'}</td>
+						{/each}
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<p>
+			<a href="{resolve('/compare')}?n={data.name}-{main.sex}-0">Compare {data.name} with other names →</a>
+		</p>
+	</section>
+{:else}
+	<h1>No babies named “{data.name}” on record</h1>
+	<p class="lede">
+		The data only includes names given to at least 5 babies of the same sex in a year, so very rare
+		names (and unusual spellings) don't appear.
+	</p>
+	{#if data.suggestions.length}
+		<h2>Did you mean…</h2>
+		<ul class="suggestions">
+			{#each data.suggestions as row (row[0])}
+				<li><a href={resolve('/name/[name]', { name: row[0] })}>{row[0]}</a></li>
+			{/each}
+		</ul>
+	{/if}
+	<div class="retry"><SearchBox label="Search again" /></div>
+{/if}
+
+<style>
+	.hero h1 {
+		font-size: clamp(2.75rem, 9vw, 4.5rem);
+		margin-bottom: 0.25rem;
+	}
+	.lede {
+		font-size: 1.15rem;
+		max-width: 60ch;
+		margin: 0 0 1.5rem;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+	.tile {
+		padding: 0.9rem 1rem;
+	}
+	.tile .label {
+		font-size: 0.8rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--ink-2);
+	}
+	.tile .value {
+		font-family: var(--font-display);
+		font-size: 2rem;
+		font-weight: 600;
+	}
+	.tile .value a {
+		color: inherit;
+	}
+	.tile .note {
+		font-size: 0.85rem;
+	}
+	.details {
+		margin-top: 2rem;
+	}
+	.table-wrap {
+		overflow-x: auto;
+	}
+	table {
+		border-collapse: collapse;
+		min-width: 320px;
+	}
+	th,
+	td {
+		padding: 0.45rem 1rem 0.45rem 0;
+		border-bottom: 1px solid var(--line);
+		text-align: left;
+	}
+	tbody th {
+		font-weight: 500;
+		color: var(--ink-2);
+	}
+	.suggestions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		list-style: none;
+		padding: 0;
+	}
+	.suggestions a {
+		display: inline-block;
+		padding: 0.35rem 0.9rem;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		text-decoration: none;
+		font-weight: 600;
+	}
+	.retry {
+		max-width: 420px;
+		margin-top: 2rem;
+	}
+</style>

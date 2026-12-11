@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { formatCompare, metricFrom, parseCompare } from './url';
+
+describe('metricFrom', () => {
+	it('reads a valid metric and falls back otherwise', () => {
+		expect(metricFrom(new URL('http://x/?m=rank'))).toBe('rank');
+		expect(metricFrom(new URL('http://x/?m=nope'))).toBe('perMillion');
+		expect(metricFrom(new URL('http://x/'), 'count')).toBe('count');
+	});
+});
+
+describe('compare URL state', () => {
+	it('round-trips entries with their color slots', () => {
+		const value = 'Emma-F-2,Liam-M-0';
+		expect(formatCompare(parseCompare(value))).toBe(value);
+	});
+
+	it('normalizes case and fills in missing or clashing slots', () => {
+		expect(parseCompare('emma-F,LIAM-M-0,Noah-M-0')).toEqual([
+			{ name: 'Emma', sex: 'F', slot: 0 },
+			{ name: 'Liam', sex: 'M', slot: 1 },
+			{ name: 'Noah', sex: 'M', slot: 2 }
+		]);
+	});
+
+	it('drops invalid parts, duplicates, and anything past six', () => {
+		expect(parseCompare('Emma-X,Emma-F,Emma-F,,A-F')).toEqual([{ name: 'Emma', sex: 'F', slot: 0 }]);
+		const many = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'].map((n) => `${n}-F`).join(',');
+		expect(parseCompare(many)).toHaveLength(6);
+		expect(parseCompare(null)).toEqual([]);
+	});
+});

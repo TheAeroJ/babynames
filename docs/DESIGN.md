@@ -222,15 +222,15 @@ Steps:
 **Movers:** climbers and fallers are names ranked in the top 1,000 (this year for climbers, last year for fallers), ordered by the ratio between their two ranks. This favors big relative jumps, such as 1,666 → 806 or 11 → 6. Debuts are names appearing for the first time for that sex.
 
 ### 6.4 Frontend
-- **Framework (decided):** **SvelteKit** (Svelte 5) with `adapter-static`, Vite, and TypeScript. The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.
+- **Framework (decided):** **SvelteKit 3** (Svelte 5) with `adapter-static`, Vite, and TypeScript, on Node 24 LTS (pinned in `.nvmrc`). The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.
 - **Learning-friendly code:** you are new to Svelte, so the code should also teach it:
   - Use idiomatic **Svelte 5 runes** (`$state`, `$derived`, `$effect`, `$props`) throughout, with no legacy Svelte 4 syntax.
   - Keep components small and single-purpose.
   - Add a short comment the first time each Svelte concept appears in the codebase.
   - Keep `docs/svelte-notes.md` as a running learning log of each concept, where it is used, and links to the official tutorial.
   - Introduce concepts in milestone order: components and props → runes and reactivity → routing and `load` functions → stores and context → transitions and actions.
-- **Routing:** client-side routes with pre-rendered HTML shells for `/`, `/about`, `/discover`, and the top ~1,000 name pages. This helps SEO and link previews.
-- **Charts:** **uPlot** (~45 KB, very fast canvas time series) for the main popularity charts, and hand-written SVG for sparklines, bars, and small multiples. Avoid heavy general-purpose charting libraries.
+- **Routing (as built in M1):** `/`, `/about`, `/year` and all 144 `/year/:year` pages are prerendered to HTML. Name and compare pages are rendered in the browser from a `200.html` fallback. Prerendering popular name pages for SEO and link previews is deferred: SvelteKit would inline each page's whole data shard into the HTML, so it needs a different loading approach first.
+- **Charts (changed in M1):** a hand-written SVG line chart component (`LineChart.svelte`) instead of uPlot. With at most 144 points × 6 series, SVG is fast enough. It costs no extra bundle size, gives full control over accessibility (keyboard "slider" over the years, table view, direct labels), and is good Svelte practice.
 - **State:** the URL is the source of truth for view state. `localStorage` holds only conveniences (theme, recent searches, game best scores).
 - **Search:** in-memory prefix matching over the sorted name list, plus a small fuzzy fallback (edit distance ≤ 1) for typos. This needs no library.
 - **Caching:** a service worker caches data shards (stale-while-revalidate) for instant repeat visits and basic offline use. This is P1.
@@ -300,7 +300,7 @@ Requirements in both phases:
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
-| **M1: MVP** | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
+| **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
 | **M2: Discover + families** | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
 | **M3: Play & polish** | Games, share cards, service worker, bar-chart race | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |

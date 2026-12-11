@@ -1,0 +1,13 @@
+# Homelab deployment. Build and start (or update after a change) with:
+#   docker compose up -d --build
+#
+# Pangolin then exposes the service as a resource: point the resource at this host's
+# port 8080, or BABYNAMES_PORT if set (or, if Pangolin's Newt connector runs in Docker, at babynames:80 on a shared
+# network) and turn on the access controls you want for family and friends.
+services:
+  babynames:
+    build: .
+    image: babynames:latest
+    restart: unless-stopped
+    ports:
+      - '${BABYNAMES_PORT:-8080}:80'

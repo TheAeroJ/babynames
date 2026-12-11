@@ -1,0 +1,38 @@
+import { defineConfig } from 'vitest/config';
+import adapter from '@sveltejs/adapter-static';
+import { sveltekit } from '@sveltejs/kit/vite';
+
+// Set BASE_PATH (e.g. "/names") to serve the site from a subpath. The Pangolin
+// deployment uses its own subdomain, so the default is the root.
+const base = (process.env.BASE_PATH ?? '') as '' | `/${string}`;
+
+export default defineConfig({
+	plugins: [
+		sveltekit({
+			compilerOptions: {
+				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+				runes: ({ filename }) =>
+					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+			},
+			// adapter-static writes plain files to build/. Pages that are prerendered become
+			// real HTML files; everything else (name and compare pages) is rendered in the
+			// browser from the 200.html fallback page.
+			adapter: adapter({ fallback: '200.html' }),
+			paths: { base }
+		})
+	],
+	test: {
+		expect: { requireAssertions: true },
+		projects: [
+			{
+				extends: './vite.config.ts',
+				test: {
+					name: 'server',
+					environment: 'node',
+					include: ['src/**/*.{test,spec}.{js,ts}'],
+					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+				}
+			}
+		]
+	}
+});

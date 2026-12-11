@@ -1,0 +1,101 @@
+# Svelte notes
+
+A learning log for the Svelte 5 and SvelteKit 3 concepts used in this app, in roughly the order to learn them. Each entry points to real code in `web/src`. Comments marked `SVELTE:` in the code explain each concept where it first appears.
+
+**Official resources:** the interactive [Svelte tutorial](https://svelte.dev/tutorial) is the best place to start. After that, use the [Svelte docs](https://svelte.dev/docs/svelte) and the [SvelteKit docs](https://svelte.dev/docs/kit).
+
+---
+
+## Part 1: Svelte (components)
+
+### 1. Components are `.svelte` files
+A component has three optional parts: a `<script>`, markup, and a `<style>`. Styles are **scoped**: Svelte rewrites the CSS selectors so they only match that component's elements. To style something inside a child component, use `:global(...)`, as `routes/+page.svelte` does to hide the search box's label.
+→ `lib/components/MetricToggle.svelte` is a small, complete example.
+
+### 2. Props: `$props()`
+A component's inputs. Destructure them, with defaults for optional ones, and give them a TypeScript type.
+```svelte
+let { placeholder = 'Type a name', compact = false, onselect }: Props = $props();
+```
+Event handlers are passed as ordinary function props, like `onselect` here.
+→ `lib/components/SearchBox.svelte`
+
+### 3. Reactive state: `$state`
+`let query = $state('')` creates a variable that updates the page whenever it changes. Plain `let` variables don't do this. `$state.raw` is for large values that are only ever replaced, never changed in place, so Svelte doesn't track every element inside them.
+→ `SearchBox.svelte` (`query`, `open`, `active`, `rows`)
+
+### 4. Derived values: `$derived` and `$derived.by`
+A value calculated from other reactive values, and recalculated automatically when they change. Use `$derived.by(() => { ... })` when the calculation needs several statements.
+→ `lib/components/LineChart.svelte`, where scales, ticks and paths are all derived from the props and the chart's width.
+
+> **Rule of thumb:** if a value can be *calculated* from other values, use `$derived`. Only use `$state` for values that something *sets*, such as user input.
+
+### 5. Template syntax
+- `{expression}` inserts a value.
+- `{#if}` … `{:else}` … `{/if}` shows content conditionally.
+- `{#each items as item, i (key)}` repeats content for a list. The `(key)` tells Svelte which item is which when the list changes.
+- `{@const x = ...}` declares a local constant inside a block (`LineChart.svelte`, `YearList.svelte`).
+- `class:name={condition}` and `style:color={value}` set a class or a style property (`SearchBox.svelte`, `LineChart.svelte`).
+- `onclick={handler}` and other event attributes attach handlers; they're plain HTML attribute names.
+
+### 6. Bindings: `bind:`
+- `bind:value={query}` keeps a variable and an input in sync, in both directions (`SearchBox.svelte`).
+- `bind:group` does the same for a set of radio buttons (`MetricToggle.svelte`).
+- `bind:clientWidth={width}` gives you an element's measured width, which the chart uses to resize itself (`LineChart.svelte`).
+- **Binding to a component prop** requires the child to mark the prop with `$bindable()` (`MetricToggle.svelte`, `NameChart.svelte`).
+- **Function bindings:** `bind:metric={() => metric, (m) => updateQuery(...)}` take a getter and a setter. The name page uses one so the chart's metric is read from the URL and written back to it (`routes/name/[name]/+page.svelte`).
+
+### 7. Unique ids: `$props.id()`
+Gives each instance of a component its own id, for `<label for>` and ARIA attributes. The header search and the home page search can then both be on screen without their ids clashing.
+→ `SearchBox.svelte`, `MetricToggle.svelte`
+
+### 8. Snippets: `{#snippet}` and `{@render}`
+Reusable chunks of markup inside one component. They work like functions that return markup.
+→ `routes/year/[year]/+page.svelte` defines `movers` and `debuts` once and renders them for each sex.
+→ `routes/+layout.svelte`: the current page arrives as the `children` snippet.
+
+### 9. Module scripts
+`<script module>` runs once for the whole component, not per instance. It's the place for exported types or shared constants.
+→ `LineChart.svelte` exports its `ChartSeries` type this way.
+
+### 10. Not used yet
+These will come up in later milestones:
+- `$effect` for side effects such as timers or third-party libraries. It's rarely needed, and is often a sign that `$derived` would be better.
+- Context: `setContext` / `getContext`.
+- Transitions and animations: `transition:`, `animate:`.
+- Attachments: `{@attach}`.
+
+---
+
+## Part 2: SvelteKit (the app around the components)
+
+### 11. File-based routing
+Folders under `src/routes` become URLs. `+page.svelte` is the page, and `[name]` is a URL parameter.
+```
+routes/+page.svelte              → /
+routes/name/[name]/+page.svelte  → /name/Mary
+routes/year/[year]/+page.svelte  → /year/1990
+```
+`+layout.svelte` wraps every page below it, and `+error.svelte` is shown when something fails.
+
+### 12. Loading data: `+page.ts` and `load`
+A `load` function runs before its page renders. Whatever it returns becomes the page's `data` prop, typed automatically through `./$types` (`PageLoad`, `PageProps`). Use the `fetch` it provides: it works during prerendering, and SvelteKit can reuse its responses when the page starts up in the browser.
+→ `routes/name/[name]/+page.ts`, `routes/year/[year]/+page.ts`
+
+SvelteKit tracks what a `load` function reads. The compare page's `load` reads `url.searchParams.get('n')`, so changing `?n=` re-runs it, while changing only `?m=` (the metric) doesn't.
+
+### 13. Page options: `prerender`, `ssr`
+These are exported from `+layout.ts` or `+page.ts`:
+- `prerender = true` (set in `routes/+layout.ts`) renders pages to HTML at build time. The 144 year pages are found by following links.
+- Name and compare pages set `prerender = false` and `ssr = false`, so they're rendered in the browser from the `200.html` fallback. There are too many possible names to prerender.
+
+### 14. `$app/*` modules
+- `$app/state` → `page`, the current URL, route, params and error (`+layout.svelte`, `+error.svelte`).
+- `$app/navigation` → `goto()`, to navigate from code. Its options in SvelteKit 3 are `replace` and `reset`; older guides show `replaceState`, `noScroll` and `keepFocus` (`lib/url.ts`).
+- `$app/paths` → `resolve('/name/[name]', { name })` builds links that respect the base path. `asset()` does the same for files in `static/` (`lib/data.ts`).
+
+### 15. Imports: `#lib/...`
+SvelteKit 3 uses Node's *subpath imports* (see `"imports"` in `package.json`) instead of the older `$lib` alias. Subpath imports need exact file names, so it's `#lib/data.ts` and not `#lib/data`.
+
+### 16. Configuration
+In SvelteKit 3, the configuration lives in `vite.config.ts`, inside the `sveltekit({...})` plugin call. There's no `svelte.config.js`. The adapter, the base path and the compiler options all go there.

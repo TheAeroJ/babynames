@@ -31,8 +31,8 @@ from pathlib import Path
 from .ingest import SEXES, YearData
 
 SCHEMA_VERSION = 1
-# Update this by hand during each manual data refresh. It is the date of the SSA data.
-SOURCE_VINTAGE = "2026-12-12"
+# Update this by hand during each manual data refresh. It is the "as of" date in NationalReadMe.pdf.
+SOURCE_VINTAGE = "2026-03-01"
 
 SEARCH_TOP_N = 10_000
 YEAR_TOP_N = 100

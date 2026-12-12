@@ -16,7 +16,7 @@ A fast, lightweight, static web app for exploring 146 years of U.S. baby-name da
 
 ### 2.1 Source format
 
-Source: SSA national data, dated December 12, 2026. The 2024 and 2025 files were added on that date; the 1880–2023 files come from the earlier release of March 3, 2024.
+Source: SSA national data, *"Tabulated based on Social Security records as of March 1, 2026"* (see `NationalReadMe.pdf`). Each release also revises earlier years slightly, so a refresh replaces every file.
 
 - One file per year: `names/yobYYYY.txt`, covering **1880–2025** (146 files).
 - Each row is `name,sex,count`, e.g. `Olivia,F,13544`.
@@ -28,14 +28,14 @@ Source: SSA national data, dated December 12, 2026. The 2024 and 2025 files were
 
 | Metric | Value |
 |---|---|
-| Total rows (name × sex × year) | 2,180,466 |
-| Distinct names | 105,927 |
-| Distinct name–sex series | 117,772 |
-| Names given to both sexes | 11,845 |
-| Total registered births covered | 375.3 M |
-| Name–sex series with fewer than 100 total births | 73,166 (62%), a very long tail |
+| Total rows (name × sex × year) | 2,181,032 |
+| Distinct names | 105,966 |
+| Distinct name–sex series | 117,820 |
+| Names given to both sexes | 11,854 |
+| Total registered births covered | 375.4 M |
+| Name–sex series with fewer than 100 total births | 73,200 (62%), a very long tail |
 | Raw size on disk | 26 MB |
-| Year with the most distinct names | 2008 (32,534) |
+| Year with the most distinct names | 2008 (32,546) |
 | Rows in 1880 vs. 2025 | 2,000 vs. 31,227 |
 | Share of births going to the top 10 names (F / M) | 1880: 24.6% / 44.2% · 1950: 24.1% / 33.8% · 2025: **7.0% / 8.0%** |
 
@@ -199,7 +199,7 @@ Steps:
 6. **Emit** compact JSON. `meta.json` carries a `version` hash of all outputs for cache-busting, and the build is deterministic: the same input always gives the same bytes.
 7. **Compress** (`babynames compress <site dir>`): after the frontend build, write `.gz` and `.zst` copies of every text asset over 1 KB. Both use only the standard library (`gzip`, and `compression.zstd` from Python 3.14+). Brotli would need a third-party package, and zstd compresses about as well; browsers without zstd support fall back to gzip.
 
-**M0 result:** the build reads and validates all 2,180,466 rows and writes 1,508 files in about 3 seconds.
+**M0 result:** the build reads and validates all 2,181,032 rows and writes 1,510 files in about 3 seconds.
 
 ### 6.3 Data artifacts (built in M0)
 
@@ -208,7 +208,7 @@ Steps:
 | `meta.json` | Year range, per-year totals and distinct counts, vintage, version, shard list | ~5 KB | App start |
 | `search/top.json` | The 10k most popular names as `[name, F total, M total]`, alphabetical | 72 KB | App start (idle) |
 | `search/{a..z}.json` | All names, one file per first letter, same row format | ≤ 57 KB each | Typing a rare name |
-| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,334 shards) | median 2 KB, max 71 KB | Opening a name |
+| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,336 shards) | median 2 KB, max 71 KB | Opening a name |
 | `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
 | `stories/*.json` | Precomputed discovery datasets | ~5–30 KB each | Discover cards |
 | `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
@@ -267,7 +267,7 @@ Requirements in both phases:
 | **Browser support** | Last 2 versions of evergreen browsers, iOS Safari 16+ |
 | **Privacy** | No third-party trackers. Analytics are deferred (P2). If added later, use a cookieless, self-hostable option such as Umami, Plausible, or GoatCounter; this fits the homelab well |
 | **Correctness** | Pipeline output is verified against the raw files in tests (§9) |
-| **Maintainability** | Data refresh is **manual** (decided): drop in `yobYYYY.txt`, run `babynames build`, review the families diff, and redeploy. Nothing else needs to change, and the README documents the steps |
+| **Maintainability** | Data refresh is **manual** (decided): replace all the `yobYYYY.txt` files, run `babynames build`, review the families diff, and redeploy. Nothing else needs to change, and the README documents the steps |
 
 ---
 
@@ -287,7 +287,7 @@ Requirements in both phases:
 - **Pipeline (pytest):**
   - Per-year sums equal the raw file sums.
   - Ranks match the order in the raw files, including alphabetical tie-breaking.
-  - Every series round-trips: decoding the shards gives back exactly the 2,180,466 source rows.
+  - Every series round-trips: decoding the shards gives back exactly the 2,181,032 source rows.
   - Golden-file snapshot tests for a handful of names (Mary, Linda, Jennifer, Liam, Leslie).
 - **Frontend unit (Vitest):** metric derivation, search ranking, URL state encoding and decoding, and trend-label logic.
 - **End-to-end (Playwright):** search → name → compare → share URL round-trip; year view; one game loop.

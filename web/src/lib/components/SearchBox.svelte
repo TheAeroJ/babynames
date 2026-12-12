@@ -4,6 +4,7 @@
 	Escape closes the list.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { loadSearchLetter } from '#lib/data.ts';
@@ -37,6 +38,9 @@
 	let rowsLetter = '';
 	let open = $state(false);
 	let active = $state(-1);
+	// SVELTE: `bind:this` (in the markup below) stores the DOM element here once it exists.
+	let box: HTMLElement;
+	let list: HTMLElement;
 
 	let results = $derived(open ? searchNames(rows, query) : []);
 	let expanded = $derived(results.length > 0);
@@ -45,13 +49,37 @@
 		open = true;
 		active = -1;
 		const letter = query.trim()[0]?.toLowerCase() ?? '';
-		if (!letter || letter === rowsLetter) return;
-		const loaded = await loadSearchLetter(fetch, letter);
-		// The user may have kept typing while the file loaded. Only use it if it still matches.
-		if (query.trim()[0]?.toLowerCase() === letter) {
+		if (!letter) return;
+		if (letter !== rowsLetter) {
+			const loaded = await loadSearchLetter(fetch, letter);
+			// The user may have kept typing while the file loaded. Only use it if it still matches.
+			if (query.trim()[0]?.toLowerCase() !== letter) return;
 			rows = loaded;
 			rowsLetter = letter;
 		}
+		// SVELTE: `tick()` waits until the DOM has caught up with the latest state.
+		await tick();
+		revealList();
+	}
+
+	/** On phones the on-screen keyboard can cover the list. If so, scroll the box to the top. */
+	function revealList() {
+		const view = window.visualViewport; // the part of the page the keyboard leaves visible
+		if (!view || !expanded || !matchMedia('(pointer: coarse)').matches) return;
+		if (list.getBoundingClientRect().bottom > view.offsetTop + view.height) {
+			box.scrollIntoView({ block: 'start' });
+		}
+	}
+
+	// Closing on every blur would be wrong: dismissing a phone's keyboard blurs the input
+	// too, and the list must stay so a name can be tapped. So close only when focus moves
+	// to another element, or on a press outside (a scroll ends in pointercancel instead).
+	function handleFocusOut(event: FocusEvent) {
+		const next = event.relatedTarget;
+		if (next instanceof Node && !box.contains(next)) open = false;
+	}
+	function handleOutsidePress(event: PointerEvent) {
+		if (event.target instanceof Node && !box.contains(event.target)) open = false;
 	}
 
 	function choose(name: string) {
@@ -82,7 +110,10 @@
 	}
 </script>
 
-<div class="search" class:compact>
+<!-- SVELTE: `<svelte:document>` listens for events on the whole page. -->
+<svelte:document onpointerup={handleOutsidePress} />
+
+<div class="search" class:compact bind:this={box} onfocusout={handleFocusOut}>
 	<label for="{id}-input" class:visually-hidden={compact}>{label}</label>
 	<!-- SVELTE: `bind:value` keeps `query` and the input's text in sync, in both directions. -->
 	<input
@@ -100,21 +131,21 @@
 		oninput={handleInput}
 		onkeydown={handleKeydown}
 		onfocus={() => (open = true)}
-		onblur={() => (open = false)}
 	/>
 	<!-- SVELTE: `{#if}` and `{#each}` are template blocks. The `(row[0])` after `as` is a
 	     key, which helps Svelte update the list efficiently when results change. -->
-	<ul id="{id}-list" role="listbox" aria-label="Matching names" hidden={!expanded}>
+	<ul bind:this={list} id="{id}-list" role="listbox" aria-label="Matching names" hidden={!expanded}>
 		{#each results as row, i (row[0])}
-			<!-- pointerdown's default would blur the input and close the list before the
-			     click registers, so it's prevented. Keyboard users never focus the options:
-			     the input handles the arrow keys and Enter (the combobox pattern). -->
+			<!-- mousedown's default would take focus away from the input, so it's prevented
+			     (browsers move focus on mousedown, not pointerdown). Keyboard users never
+			     focus the options: the input handles the arrow keys and Enter (the combobox
+			     pattern). -->
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
 			<li
 				id="{id}-opt-{i}"
 				role="option"
 				aria-selected={i === active}
-				onpointerdown={(e) => e.preventDefault()}
+				onmousedown={(e) => e.preventDefault()}
 				onclick={() => choose(row[0])}
 			>
 				<span class="name">{row[0]}</span>
@@ -128,6 +159,7 @@
 <style>
 	.search {
 		position: relative;
+		scroll-margin-top: 8px;
 	}
 	label {
 		display: block;

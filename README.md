@@ -55,8 +55,8 @@ Then point a Pangolin resource at that port. To run the end-to-end tests against
 
 ## Adding a new year of data (manual)
 
-1. Download the national data from SSA and copy the new `yobYYYY.txt` into `names/`.
-2. Update `SOURCE_VINTAGE` in `src/babynames/build.py` to the date of the SSA data.
+1. Download the national data from SSA and copy **all** of its `yobYYYY.txt` files into `names/`, replacing the old ones (SSA revises earlier years in each release). Replace `NationalReadMe.pdf` too. SSA blocks command-line downloads, so use a browser.
+2. Update `SOURCE_VINTAGE` in `src/babynames/build.py` to the "as of" date in `NationalReadMe.pdf`.
 3. Run `uv run babynames build`. It fails loudly if the new file's format differs.
 4. Run `uv run pytest`. Update the totals hard-coded in `tests/test_full_dataset.py` after confirming the new numbers.
 5. Redeploy with `docker compose up -d --build`.

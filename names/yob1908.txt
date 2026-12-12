@@ -2461,7 +2461,7 @@ Roy,M,1097
 Jack,M,1086
 Howard,M,1078
 Carl,M,1074
-David,M,1016
+David,M,1015
 Ernest,M,1000
 Earl,M,999
 Samuel,M,960
@@ -2484,7 +2484,7 @@ Leo,M,584
 Herman,M,562
 Lee,M,553
 Stanley,M,547
-Peter,M,542
+Peter,M,541
 Daniel,M,530
 Floyd,M,529
 Leroy,M,523

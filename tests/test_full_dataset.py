@@ -50,7 +50,7 @@ def test_every_source_row_round_trips_through_the_shards(years, out):
         for sex in SEXES
         for rank, (name, count) in enumerate(yd.ranked[sex], 1)
     }
-    assert len(source) == 2_180_466
+    assert len(source) == 2_181_032
     assert decoded == source
 
 
@@ -59,7 +59,7 @@ def test_meta_totals_match_the_source(years, out):
     assert meta["years"] == [1880, 2025]
     for sex in SEXES:
         assert meta["totals"][sex] == [yd.total(sex) for yd in years]
-    assert sum(meta["totals"]["F"]) + sum(meta["totals"]["M"]) == 375_294_659
+    assert sum(meta["totals"]["F"]) + sum(meta["totals"]["M"]) == 375_362_447
 
 
 def test_search_files_cover_every_name(years, out):
@@ -79,7 +79,7 @@ def test_known_values(out):
     assert y1880["top"]["F"][0] == ["Mary", 7065, None]
     assert y1880["top"]["M"][0][0] == "John"
     y2023 = json.loads((out / "years/2023.json").read_text())
-    assert y2023["top"]["F"][0][:2] == ["Olivia", 15270]
+    assert y2023["top"]["F"][0][:2] == ["Olivia", 15329]
     y2025 = json.loads((out / "years/2025.json").read_text())
     assert y2025["top"]["F"][0][:2] == ["Olivia", 13544]
     assert y2025["top"]["M"][0][:2] == ["Liam", 20818]

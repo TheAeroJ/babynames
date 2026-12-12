@@ -54,14 +54,14 @@ Anne,F,3365
 Jean,F,3281
 Bessie,F,3260
 Pearl,F,3223
-Viola,F,3204
+Viola,F,3203
 Mabel,F,3131
 Laura,F,3059
 Myrtle,F,3049
 Nellie,F,2952
 Betty,F,2933
 Kathryn,F,2901
-Jessie,F,2861
+Jessie,F,2860
 Stella,F,2771
 Willie,F,2759
 Minnie,F,2718
@@ -131,7 +131,7 @@ Susie,F,1165
 Flora,F,1152
 June,F,1148
 Muriel,F,1133
-Naomi,F,1128
+Naomi,F,1129
 Maria,F,1117
 Olga,F,1107
 Mable,F,1081
@@ -1022,7 +1022,6 @@ Serena,F,35
 Zena,F,35
 Alvena,F,34
 Atha,F,34
-Carl,F,34
 Hazelle,F,34
 Hermine,F,34
 Janis,F,34
@@ -1034,6 +1033,7 @@ Vertie,F,34
 Vlasta,F,34
 Aimee,F,33
 Alida,F,33
+Carl,F,33
 Clair,F,33
 Clifford,F,33
 Colleen,F,33
@@ -4206,7 +4206,7 @@ Zudora,F,5
 Zuella,F,5
 John,M,37947
 William,M,29753
-James,M,26263
+James,M,26262
 Robert,M,21188
 Joseph,M,18829
 George,M,17602
@@ -4230,7 +4230,7 @@ Donald,M,4835
 Carl,M,4807
 Willie,M,4709
 Howard,M,4490
-Jack,M,4486
+Jack,M,4485
 Fred,M,4441
 David,M,4251
 Kenneth,M,4178
@@ -4477,8 +4477,8 @@ Harrison,M,262
 Jess,M,258
 Moses,M,258
 Wilmer,M,255
+Steven,M,254
 Grant,M,253
-Steven,M,253
 Emanuel,M,252
 Garland,M,252
 Monroe,M,251

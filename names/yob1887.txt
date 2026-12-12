@@ -343,10 +343,10 @@ Rita,F,40
 Vida,F,40
 Audrey,F,39
 Dena,F,39
-Donna,F,39
 Ellie,F,39
 Nan,F,39
 Catharine,F,38
+Donna,F,38
 Doris,F,38
 Leola,F,38
 Melvina,F,38
@@ -1306,7 +1306,7 @@ Zelda,F,5
 Zilpha,F,5
 John,M,8110
 William,M,7470
-James,M,4768
+James,M,4767
 George,M,4284
 Charles,M,4031
 Frank,M,2883

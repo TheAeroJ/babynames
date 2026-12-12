@@ -102,6 +102,47 @@ test('year pages are prerendered and link between years', async ({ page }) => {
 	await expect(page).toHaveURL(/\/year\/1991$/);
 });
 
+test('a year list expands to every name, filters, and survives going back', async ({ page }) => {
+	await page.goto('/year/2025', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'All 17,297' }).click();
+	const list = page.getByRole('region', { name: 'All female names of 2025' });
+	await expect(list.getByRole('link').first()).toHaveText('Olivia');
+	// Only the rows in view are in the page, but scrolling reaches the very last one.
+	expect(await list.getByRole('listitem').count()).toBeLessThan(80);
+	await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+	await expect(list.getByRole('listitem').last()).toContainText('17,297');
+	// ...and it isn't cut off below the end of the box.
+	const [box, last] = await Promise.all([list.boundingBox(), list.getByRole('listitem').last().boundingBox()]);
+	expect(last!.y + last!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
+
+	await page.getByRole('searchbox', { name: 'Filter female names' }).fill('oliv');
+	await expect(list.getByRole('link').first()).toHaveText('Olivia');
+	await expect(list.getByRole('link').nth(1)).toHaveText(/oliv/i);
+	await page.getByRole('searchbox', { name: 'Filter female names' }).fill('');
+	await list.evaluate((el) => (el.scrollTop = 36 * 5000));
+	const link = list.getByRole('listitem').filter({ hasText: '5,003' }).getByRole('link');
+	const name = await link.innerText();
+	await link.click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+	await page.goBack();
+	await expect(list.getByRole('link', { name, exact: true })).toBeVisible();
+	expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(36 * 4900);
+
+	// The expanded view carries over to the next year.
+	await page.getByRole('link', { name: '← 2024' }).click();
+	await expect(page.getByRole('region', { name: 'All female names of 2024' })).toBeVisible();
+});
+
+test('a year list that fails to load can be retried', async ({ page }) => {
+	await page.route('**/data/years/1950-M.json*', (route) => route.abort());
+	await page.goto('/year/1950', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: /^All 4,/ }).click();
+	await expect(page.getByText("The full list didn't load.")).toBeVisible();
+	await page.unroute('**/data/years/1950-M.json*');
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByRole('region', { name: 'All male names of 1950' })).toBeVisible();
+});
+
 test('a year outside the data shows a 404 message', async ({ page }) => {
 	await page.goto('/year/1700');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');

@@ -38,6 +38,8 @@ export type SearchRow = [name: string, f: number, m: number];
 
 /** [name, count, previous year's rank or null if not listed then]. Rank is the row's position. */
 export type TopRow = [name: string, count: number, prevRank: number | null];
+/** data/years/{year}-{sex}.json rows, in rank order. Only the top 1,000 have a previous rank. */
+export type YearNameRow = [name: string, count: number, prevRank?: number | null];
 /** [name, rank, previous rank, count] */
 export type MoverRow = [name: string, rank: number, prevRank: number, count: number];
 /** [name, count] */

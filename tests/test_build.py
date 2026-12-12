@@ -62,6 +62,16 @@ def test_build_writes_expected_files(years, tmp_path):
     assert json.loads((out / "years/2000.json").read_text())["climbers"]["F"] is None
 
 
+def test_year_name_files_list_every_name(years, tmp_path, monkeypatch):
+    monkeypatch.setattr("babynames.build.MOVERS_MAX_RANK", 3)
+    out = tmp_path / "out"
+    build(years, out)
+    f2002 = json.loads((out / "years/2002-F.json").read_text())
+    # Previous ranks stop after MOVERS_MAX_RANK; Zoe wasn't listed in 2001.
+    assert f2002 == [["Cleo", 50, 1], ["Ann", 20, 2], ["Zoe", 6, None], ["Nia", 5]]
+    assert json.loads((out / "years/2000-M.json").read_text()) == [["Al", 9, None], ["Ann", 5, None]]
+
+
 def test_version_is_stable_across_builds(years, tmp_path):
     assert build(years, tmp_path / "a").version == build(years, tmp_path / "b").version
 

@@ -11,22 +11,28 @@
 import { asset } from '$app/paths';
 import type { AssetPath } from '$app/types';
 import { shardFor } from './names';
-import type { Meta, NameData, SearchRow, YearSummary } from './types';
+import type { Meta, NameData, SearchRow, Sex, YearNameRow, YearSummary } from './types';
 
 type Fetch = typeof fetch;
 
 const cache = new Map<string, Promise<unknown>>();
 
+async function fetchJson<T>(fetch: Fetch, url: string, init: RequestInit = {}): Promise<T> {
+	const res = await fetch(url, init);
+	if (!res.ok) throw new Error(`${res.status} loading ${url}`);
+	return res.json();
+}
+
+// Every file except meta.json gets ?v=<data version>, so the web server can tell browsers
+// to cache them forever: a data rebuild changes the version, and the URL.
+const dataUrl = (path: string, version: string | null) =>
+	asset(`/data/${path}` as AssetPath) + (version ? `?v=${version}` : '');
+
 function getJson<T>(fetch: Fetch, path: string, version: string | null): Promise<T> {
-	// Every file except meta.json gets ?v=<data version>, so the web server can tell
-	// browsers to cache them forever: a data rebuild changes the version, and the URL.
-	const url = asset(`/data/${path}` as AssetPath) + (version ? `?v=${version}` : '');
+	const url = dataUrl(path, version);
 	let promise = cache.get(url) as Promise<T> | undefined;
 	if (!promise) {
-		promise = fetch(url, version ? {} : { cache: 'no-cache' }).then((res) => {
-			if (!res.ok) throw new Error(`${res.status} loading ${path}`);
-			return res.json() as Promise<T>;
-		});
+		promise = fetchJson<T>(fetch, url, version ? {} : { cache: 'no-cache' });
 		// Forget failures, so a later attempt can retry.
 		promise.catch(() => cache.delete(url));
 		cache.set(url, promise);
@@ -53,6 +59,15 @@ export async function loadName(fetch: Fetch, name: string): Promise<NameData | n
 export async function loadYear(fetch: Fetch, year: number): Promise<YearSummary> {
 	const meta = await loadMeta(fetch);
 	return getJson<YearSummary>(fetch, `years/${year}.json`, meta.version);
+}
+
+/**
+ * Every name listed for one year and sex, in rank order. These lists are big (up to 20,000
+ * rows), so they skip the in-memory cache: the browser's own cache makes repeats quick.
+ */
+export async function loadYearNames(fetch: Fetch, year: number, sex: Sex): Promise<YearNameRow[]> {
+	const meta = await loadMeta(fetch);
+	return fetchJson<YearNameRow[]>(fetch, dataUrl(`years/${year}-${sex}.json`, meta.version));
 }
 
 /** Every name starting with `letter`, alphabetically. */

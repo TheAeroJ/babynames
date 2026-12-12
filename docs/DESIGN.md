@@ -107,6 +107,7 @@ The heart of the app.
 
 ### 5.4 Year view: `/year/:year` (P0)
 - Top 100 names per sex, with rank movement versus the previous year (▲ ▼ NEW).
+- Each list expands to **every name** in that year's file, with a filter box. The full list is downloaded only when opened, and Back returns to the same place in it. Movement stops at rank 1,000: below that most names are tied and ranked alphabetically, so it would be noise.
 - Biggest climbers and fallers for that year, among names above a minimum volume.
 - Debut names: names appearing for the first time.
 - A "Born in ___?" entry point from the home page. This is a very personal and shareable hook.
@@ -199,7 +200,7 @@ Steps:
 6. **Emit** compact JSON. `meta.json` carries a `version` hash of all outputs for cache-busting, and the build is deterministic: the same input always gives the same bytes.
 7. **Compress** (`babynames compress <site dir>`): after the frontend build, write `.gz` and `.zst` copies of every text asset over 1 KB. Both use only the standard library (`gzip`, and `compression.zstd` from Python 3.14+). Brotli would need a third-party package, and zstd compresses about as well; browsers without zstd support fall back to gzip.
 
-**M0 result:** the build reads and validates all 2,181,032 rows and writes 1,510 files in about 3 seconds.
+**M0 result:** the build reads and validates all 2,181,032 rows and writes 1,802 files in about 3 seconds.
 
 ### 6.3 Data artifacts (built in M0)
 
@@ -210,6 +211,7 @@ Steps:
 | `search/{a..z}.json` | All names, one file per first letter, same row format | ≤ 57 KB each | Typing a rare name |
 | `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,336 shards) | median 2 KB, max 71 KB | Opening a name |
 | `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
+| `years/{year}-{F,M}.json` | Every name for one year and sex in rank order, as `[name, count]`, plus the previous rank for the top 1,000 | median 27 KB, max 85 KB | Expanding a year list |
 | `stories/*.json` | Precomputed discovery datasets | ~5–30 KB each | Discover cards |
 | `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
 

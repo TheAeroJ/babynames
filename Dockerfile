@@ -3,7 +3,7 @@
 #   1. data:     Python pipeline turns names/ into JSON
 #   2. web:      SvelteKit builds the static site around that JSON
 #   3. compress: write .zst/.gz copies of every text file
-#   4. final:    Caddy serving the result (about 120 MB image, mostly the data; no Python or Node)
+#   4. final:    Caddy serving the result (about 170 MB image, mostly the data; no Python or Node)
 
 FROM python:3.15-slim AS data
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /bin/uv

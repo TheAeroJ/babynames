@@ -1,6 +1,6 @@
 # Baby Names Explorer
 
-A fast, lightweight web app for exploring 144 years (1880–2023) of U.S. baby-name data from the Social Security Administration. See [docs/DESIGN.md](docs/DESIGN.md) for the requirements and design.
+A fast, lightweight web app for exploring 146 years (1880–2025) of U.S. baby-name data from the Social Security Administration. See [docs/DESIGN.md](docs/DESIGN.md) for the requirements and design.
 
 ## Layout
 
@@ -48,13 +48,15 @@ docker compose up -d --build                 # serves on port 8080
 BABYNAMES_PORT=8088 docker compose up -d --build   # or another port
 ```
 
+To set the port permanently on one machine, run `cp .env.example .env` and edit it. Compose reads `.env` automatically, and git ignores it.
+
 Then point a Pangolin resource at that port. To run the end-to-end tests against the container:
 `cd web && E2E_BASE_URL=http://localhost:8080 npm run test:e2e`.
 
 ## Adding a new year of data (manual)
 
 1. Download the national data from SSA and copy the new `yobYYYY.txt` into `names/`.
-2. Update `SOURCE_VINTAGE` in `src/babynames/build.py` to the date in SSA's readme.
+2. Update `SOURCE_VINTAGE` in `src/babynames/build.py` to the date of the SSA data.
 3. Run `uv run babynames build`. It fails loudly if the new file's format differs.
 4. Run `uv run pytest`. Update the totals hard-coded in `tests/test_full_dataset.py` after confirming the new numbers.
 5. Redeploy with `docker compose up -d --build`.

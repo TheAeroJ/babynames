@@ -11,3 +11,6 @@ wheels/
 
 # Generated data (run `uv run babynames build`)
 web/static/data/
+
+# Per-machine settings (copy .env.example)
+.env

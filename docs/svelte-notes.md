@@ -86,7 +86,7 @@ SvelteKit tracks what a `load` function reads. The compare page's `load` reads `
 
 ### 13. Page options: `prerender`, `ssr`
 These are exported from `+layout.ts` or `+page.ts`:
-- `prerender = true` (set in `routes/+layout.ts`) renders pages to HTML at build time. The 144 year pages are found by following links.
+- `prerender = true` (set in `routes/+layout.ts`) renders pages to HTML at build time. The 146 year pages are found by following links.
 - Name and compare pages set `prerender = false` and `ssr = false`, so they're rendered in the browser from the `200.html` fallback. There are too many possible names to prerender.
 
 ### 14. `$app/*` modules

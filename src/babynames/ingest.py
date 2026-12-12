@@ -16,7 +16,7 @@ SEXES = ("F", "M")
 MIN_COUNT = 5  # SSA privacy floor: rarer names are omitted from the files.
 
 _FILE_RE = re.compile(r"yob(\d{4})\.txt")
-# Every name in the 1880-2023 data is ASCII: one capital letter, then lowercase letters.
+# Every name in the 1880-2025 data is ASCII: one capital letter, then lowercase letters.
 # The frontend relies on this when it normalizes user input, so a new data release
 # that breaks the pattern must stop the build rather than slip through.
 _NAME_RE = re.compile(r"[A-Z][a-z]{1,14}")

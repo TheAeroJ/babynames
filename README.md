@@ -9,7 +9,8 @@ A fast, lightweight web app for exploring 144 years (1880–2023) of U.S. baby-n
 | `names/` | Source data: one `yobYYYY.txt` per year (`name,sex,count`), from SSA |
 | `src/babynames/` | Python data pipeline: validates `names/` and generates the app's JSON |
 | `data/name_families_gold.toml` | Hand-labeled spelling-variant families, used to test name grouping |
-| `web/` | SvelteKit frontend (milestone 1) |
+| `web/` | SvelteKit frontend |
+| `deploy/Caddyfile`, `Dockerfile`, `compose.yaml` | Homelab deployment (Caddy in Docker, behind Pangolin) |
 | `tests/` | Pipeline tests (`uv run pytest`) |
 
 ## Data pipeline
@@ -21,11 +22,34 @@ uv run babynames build      # validate names/ and write web/static/data/
 uv run pytest               # run the tests (about 10 s; includes a full round-trip of the data)
 ```
 
-After the frontend build, write precompressed copies for the web server:
+## Web app
+
+Requires Node 24 (`nvm use` reads `.nvmrc`). Generate the data first, as above.
 
 ```sh
-uv run babynames compress web/build
+cd web
+npm install
+npm run dev            # development server with live reload
+npm run check          # type-check
+npm test               # unit tests (Vitest)
+npm run build          # static site in web/build
+npx playwright install chromium   # once, for the end-to-end tests
+npm run test:e2e       # end-to-end tests against `vite preview` of the build
 ```
+
+New to Svelte? See [docs/svelte-notes.md](docs/svelte-notes.md).
+
+## Deploying (homelab)
+
+The Docker build runs the whole pipeline (data, site, compression) and serves the result with Caddy:
+
+```sh
+docker compose up -d --build                 # serves on port 8080
+BABYNAMES_PORT=8088 docker compose up -d --build   # or another port
+```
+
+Then point a Pangolin resource at that port. To run the end-to-end tests against the container:
+`cd web && E2E_BASE_URL=http://localhost:8080 npm run test:e2e`.
 
 ## Adding a new year of data (manual)
 
@@ -33,4 +57,4 @@ uv run babynames compress web/build
 2. Update `SOURCE_VINTAGE` in `src/babynames/build.py` to the date in SSA's readme.
 3. Run `uv run babynames build`. It fails loudly if the new file's format differs.
 4. Run `uv run pytest`. Update the totals hard-coded in `tests/test_full_dataset.py` after confirming the new numbers.
-5. Rebuild the site and redeploy.
+5. Redeploy with `docker compose up -d --build`.

@@ -1,0 +1,47 @@
+# Serves the static site. TLS, the public hostname and access control are handled in front
+# of this by Pangolin, so Caddy only speaks plain HTTP inside the homelab.
+{
+	admin off
+	auto_https off
+}
+
+# Serve files, using the pre-made .zst/.gz copies for browsers that accept them.
+(static) {
+	file_server {
+		precompressed zstd gzip
+	}
+}
+
+:80 {
+	root * /srv
+
+	# Data and build files are served as-is, so a missing one is a real 404.
+	@files path /data/* /_app/*
+	handle @files {
+		import static
+	}
+	# Pages: /year/1990 is served from year/1990.html. Anything else that isn't a real file
+	# gets the app shell (200.html), which renders name and compare pages in the browser.
+	handle {
+		try_files {path} {path}.html {path}/index.html /200.html
+		import static
+	}
+
+	# Caching. Build files have content hashes in their names and data requests carry
+	# ?v=<data version>, so both can be cached forever. meta.json holds that version, and
+	# HTML must be fresh to pick up new builds, so they are revalidated on every visit.
+	@immutable path /_app/immutable/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	@versioned {
+		path /data/*
+		query v=*
+	}
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
+	header ?Cache-Control "no-cache"
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

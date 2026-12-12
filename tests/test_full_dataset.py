@@ -74,6 +74,13 @@ def test_search_files_cover_every_name(years, out):
     assert len(top) == 10_000 and {r[0] for r in top} <= names
 
 
+def test_year_name_files_match_the_source(years, out):
+    for yd in years:
+        for sex in SEXES:
+            rows = json.loads((out / f"years/{yd.year}-{sex}.json").read_text())
+            assert [(r[0], r[1]) for r in rows] == list(yd.ranked[sex])
+
+
 def test_known_values(out):
     y1880 = json.loads((out / "years/1880.json").read_text())
     assert y1880["top"]["F"][0] == ["Mary", 7065, None]

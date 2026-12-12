@@ -7,6 +7,7 @@ Output layout (see docs/DESIGN.md §6.3), all paths relative to the output direc
     search/{a..z}.json      every name, one file per first letter
     names/{prefix}.json     full year-by-year series for names starting with prefix
     years/{year}.json       top 100, climbers, fallers and debuts for one year
+    years/{year}-{sex}.json every name listed for that year and sex, in rank order
 
 Search rows are ``[name, female_total, male_total]``, sorted alphabetically.
 
@@ -161,6 +162,20 @@ def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[st
     return out
 
 
+def _year_names(yd: YearData, prev: YearData | None, sex: str) -> list[list]:
+    """Every name for one year and sex: ``[name, count, previous rank or null]`` in rank order.
+
+    Only the top ``MOVERS_MAX_RANK`` rows carry the previous rank; the rest are
+    ``[name, count]``. Further down, most names are tied and ranked alphabetically, so
+    movement there is noise, and leaving it out keeps the file in the fetch budget.
+    """
+    prev_rank = {name: r for r, (name, _) in enumerate(prev.ranked[sex], 1)} if prev else {}
+    return [
+        [name, count, prev_rank.get(name)] if rank <= MOVERS_MAX_RANK else [name, count]
+        for rank, (name, count) in enumerate(yd.ranked[sex], 1)
+    ]
+
+
 @dataclass(slots=True)
 class BuildReport:
     files: int
@@ -201,6 +216,8 @@ def build(years: list[YearData], out_dir: Path) -> BuildReport:
     for i, yd in enumerate(years):
         prev = years[i - 1] if i else None
         outputs[f"years/{yd.year}.json"] = _dumps(_year_summary(yd, prev, first_year))
+        for sex in SEXES:
+            outputs[f"years/{yd.year}-{sex}.json"] = _dumps(_year_names(yd, prev, sex))
 
     # --- meta ---
     # Hash the outputs, so the version changes exactly when any served data changes.

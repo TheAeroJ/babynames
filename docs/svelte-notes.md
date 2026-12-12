@@ -58,12 +58,21 @@ Reusable chunks of markup inside one component. They work like functions that re
 `<script module>` runs once for the whole component, not per instance. It's the place for exported types or shared constants.
 → `LineChart.svelte` exports its `ChartSeries` type this way.
 
-### 10. Not used yet
+### 10. Big lists: promises, attachments and generics
+The "All" list on a year page brings in several ideas at once:
+- A `$derived` value can be a promise, and `{#await promise}…{:then value}…{:catch}…{/await}` shows the loading, finished and failed states.
+- `{#key value}` throws away its contents and rebuilds them when the value changes.
+- `{@attach fn}` runs a function with the element once it's on the page, for things markup can't express.
+- `<script generics="T">` gives a component a type parameter, like a generic function.
+→ `YearList.svelte` (the first two), `VirtualList.svelte` (the last two)
+
+`VirtualList` also shows how far `$derived` goes: the rows to draw are just a calculation from the scroll position.
+
+### 10b. Not used yet
 These will come up in later milestones:
 - `$effect` for side effects such as timers or third-party libraries. It's rarely needed, and is often a sign that `$derived` would be better.
 - Context: `setContext` / `getContext`.
 - Transitions and animations: `transition:`, `animate:`.
-- Attachments: `{@attach}`.
 
 ---
 
@@ -92,6 +101,7 @@ These are exported from `+layout.ts` or `+page.ts`:
 ### 14. `$app/*` modules
 - `$app/state` → `page`, the current URL, route, params and error (`+layout.svelte`, `+error.svelte`).
 - `$app/navigation` → `goto()`, to navigate from code. Its options in SvelteKit 3 are `replace` and `reset`; older guides show `replaceState`, `noScroll` and `keepFocus` (`lib/url.ts`).
+- `$app/navigation` → `snapshot()`, to save a component's state when leaving a page and restore it on Back (`YearList.svelte`).
 - `$app/paths` → `resolve('/name/[name]', { name })` builds links that respect the base path. `asset()` does the same for files in `static/` (`lib/data.ts`).
 
 ### 15. Imports: `#lib/...`

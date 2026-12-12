@@ -72,7 +72,7 @@
 
 <div class="columns">
 	{#each SEXES as sex (sex)}
-		<YearList rows={summary.top[sex]} {sex} {hasPrevious} />
+		<YearList {year} {sex} top={summary.top[sex]} total={summary.distinct[sex]} {hasPrevious} />
 	{/each}
 </div>
 

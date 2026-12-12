@@ -4,7 +4,7 @@
 	Escape closes the list.
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { loadSearchLetter } from '#lib/data.ts';
@@ -41,10 +41,19 @@
 	// SVELTE: `bind:this` (in the markup below) stores the DOM element here once it exists.
 	let box: HTMLElement;
 	let list: HTMLElement;
+	let input: HTMLInputElement;
 
 	let results = $derived(open ? searchNames(rows, query) : []);
 	let expanded = $derived(results.length > 0);
 
+	// SVELTE: `onMount` runs once, when the component has started up in the browser. The page
+	// arrives as ready-made HTML, so someone can click the box and type before that. Those
+	// events went unheard, so catch up with them here.
+	onMount(() => {
+		if (document.activeElement === input) handleInput();
+	});
+
+	/** Open the list and make sure it has the names for the current text. */
 	async function handleInput() {
 		open = true;
 		active = -1;
@@ -117,6 +126,7 @@
 	<label for="{id}-input" class:visually-hidden={compact}>{label}</label>
 	<!-- SVELTE: `bind:value` keeps `query` and the input's text in sync, in both directions. -->
 	<input
+		bind:this={input}
 		id="{id}-input"
 		type="search"
 		role="combobox"
@@ -130,7 +140,7 @@
 		bind:value={query}
 		oninput={handleInput}
 		onkeydown={handleKeydown}
-		onfocus={() => (open = true)}
+		onfocus={handleInput}
 	/>
 	<!-- SVELTE: `{#if}` and `{#each}` are template blocks. The `(row[0])` after `as` is a
 	     key, which helps Svelte update the list efficiently when results change. -->

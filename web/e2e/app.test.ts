@@ -41,6 +41,21 @@ test('suggestions are scrolled above the phone keyboard', async ({ page, hasTouc
 	await expect(page.getByRole('option').nth(3)).toBeInViewport({ ratio: 1 });
 });
 
+test('text typed before the page has started up still gets suggestions', async ({ page }) => {
+	// Hold back the scripts, so the typing lands on the plain prerendered HTML.
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/_app/**/*.js', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto('/', { waitUntil: 'commit' });
+	await page.getByRole('combobox', { name: 'Search for a name' }).pressSequentially('jennif');
+	release();
+	const list = page.getByRole('listbox', { name: 'Matching names' });
+	await expect(list.getByRole('option').first()).toContainText('Jennifer');
+});
+
 test('suggestions close on a press outside or when focus moves on', async ({ page }) => {
 	await page.goto('/');
 	const search = page.getByRole('combobox', { name: 'Search for a name' });

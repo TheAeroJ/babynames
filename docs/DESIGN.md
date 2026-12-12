@@ -1,12 +1,12 @@
 # Baby Names Explorer: Requirements & Design
 
-**Status:** Draft v0.3 (decisions from review incorporated; see §11) · **Last updated:** 2026-12-09
+**Status:** Draft v0.3 (decisions from review incorporated; see §11) · **Last updated:** 2026-12-12
 
 ---
 
 ## 1. Summary
 
-A fast, lightweight, static web app for exploring 144 years of U.S. baby-name data from the Social Security Administration. Visitors can look up any name, see how its popularity has changed, compare names, browse any year, find surprising trends, and play a few name games.
+A fast, lightweight, static web app for exploring 146 years of U.S. baby-name data from the Social Security Administration. Visitors can look up any name, see how its popularity has changed, compare names, browse any year, find surprising trends, and play a few name games.
 
 **Core architecture:** a Python build step turns the raw `names/yob*.txt` files into small precomputed data shards. A static frontend loads only the shards it needs, so there is **no server and no database at runtime**. The site can be hosted on any static host or CDN.
 
@@ -16,10 +16,10 @@ A fast, lightweight, static web app for exploring 144 years of U.S. baby-name da
 
 ### 2.1 Source format
 
-Source: SSA national data, *"Tabulated based on Social Security records as of March 3, 2024"* (see `NationalReadMe.pdf`).
+Source: SSA national data, dated December 12, 2026. The 2024 and 2025 files were added on that date; the 1880–2023 files come from the earlier release of March 3, 2024.
 
-- One file per year: `names/yobYYYY.txt`, covering **1880–2023** (144 files).
-- Each row is `name,sex,count`, e.g. `Olivia,F,15270`.
+- One file per year: `names/yobYYYY.txt`, covering **1880–2025** (146 files).
+- Each row is `name,sex,count`, e.g. `Olivia,F,13544`.
 - Names are 2–15 characters. Sex is `F` or `M`.
 - Rows are sorted by sex, then by count descending, then alphabetically. The row's position within its sex is the official **rank**.
 - **Privacy floor:** a name–sex pair appears in a year's file only if it had **5 or more** occurrences that year.
@@ -28,16 +28,16 @@ Source: SSA national data, *"Tabulated based on Social Security records as of Ma
 
 | Metric | Value |
 |---|---|
-| Total rows (name × sex × year) | 2,117,219 |
-| Distinct names | 103,564 |
-| Distinct name–sex series | 115,164 |
-| Names given to both sexes | 11,600 |
-| Total registered births covered | 368.6 M |
-| Name–sex series with fewer than 100 total births | 71,598 (62%), a very long tail |
+| Total rows (name × sex × year) | 2,180,466 |
+| Distinct names | 105,927 |
+| Distinct name–sex series | 117,772 |
+| Names given to both sexes | 11,845 |
+| Total registered births covered | 375.3 M |
+| Name–sex series with fewer than 100 total births | 73,166 (62%), a very long tail |
 | Raw size on disk | 26 MB |
-| Year with the most distinct names | 2008 (35,095) |
-| Rows in 1880 vs. 2023 | 2,000 vs. 31,682 |
-| Share of births going to the top 10 names (F / M) | 1880: 24.6% / 44.2% · 1950: 24.1% / 33.8% · 2023: **7.2% / 7.8%** |
+| Year with the most distinct names | 2008 (32,534) |
+| Rows in 1880 vs. 2025 | 2,000 vs. 31,227 |
+| Share of births going to the top 10 names (F / M) | 1880: 24.6% / 44.2% · 1950: 24.1% / 33.8% · 2025: **7.0% / 8.0%** |
 
 The last row is a good example of the kind of story the app should tell: name diversity has exploded. In 1950, one in three male babies got one of the ten most popular names. Today it is fewer than one in twelve.
 
@@ -93,8 +93,8 @@ Priority: **P0** = MVP, **P1** = fast follow, **P2** = nice-to-have.
 
 ### 5.2 Name profile: `/name/:name` (P0)
 The heart of the app.
-- **Popularity chart** for 1880–2023 with the F and M series overlaid. It shows the selected metric, and hovering a year shows its count, rank, and per-million value.
-- **Headline stats:** total people with the name, peak year (with count and rank), current rank (2023), first year recorded, and % F vs. % M over all time and in 2023.
+- **Popularity chart** for 1880–2025 with the F and M series overlaid. It shows the selected metric, and hovering a year shows its count, rank, and per-million value.
+- **Headline stats:** total people with the name, peak year (with count and rank), current rank (latest year), first year recorded, and % F vs. % M over all time and in the latest year.
 - **Trend verdict:** a plain-language label computed from the data, such as *"Rising fast"*, *"Classic (steady for 100+ years)"*, *"Fad (spiked and crashed)"*, *"Comeback"*, *"Vintage, waiting for a revival"*, or *"Sex-flipped (mostly M → mostly F)"*.
 - **"Typical birth year":** the median birth year of everyone given the name, e.g. *"Most people named Gertrude were born around 1915."* (Deferred: a living-population estimate that uses actuarial life tables; see §12.)
 - **Similar trajectories:** 5–10 names whose normalized curves are most similar (precomputed). For example, looking up Jennifer could show Amy, Melissa, and Heather. Members of the name's own family (§5.8) are **excluded**, so the list isn't just respellings (decided, D10).
@@ -103,7 +103,7 @@ The heart of the app.
 ### 5.3 Compare: `/compare?n=Emma-F,Olivia-F,Liam-M` (P0)
 - Overlay up to 6 name–sex series on one chart with consistent colors.
 - Add or remove names inline, and switch the metric.
-- Show a small table of peak year, total, and 2023 rank for each name.
+- Show a small table of peak year, total, and latest-year rank for each name.
 
 ### 5.4 Year view: `/year/:year` (P0)
 - Top 100 names per sex, with rank movement versus the previous year (▲ ▼ NEW).
@@ -188,7 +188,7 @@ names/yob*.txt ──► Python build pipeline (src/babynames) ──► web/sta
 - Running no server means no cost, no scaling problems, and nothing to keep up.
 
 ### 6.2 Build pipeline (Python, in `src/babynames`)
-Use the existing uv project with a CLI entry point (`babynames build`). Start with stdlib only. Add `polars` only if build time becomes painful; for 2.1 M rows, stdlib should finish in seconds.
+Use the existing uv project with a CLI entry point (`babynames build`). Start with stdlib only. Add `polars` only if build time becomes painful; for 2.2 M rows, stdlib should finish in seconds.
 
 Steps:
 1. **Ingest and validate:** parse all files and assert the expected invariants (format, years, counts ≥ 5, sort order). The build fails loudly on anomalies.
@@ -199,16 +199,16 @@ Steps:
 6. **Emit** compact JSON. `meta.json` carries a `version` hash of all outputs for cache-busting, and the build is deterministic: the same input always gives the same bytes.
 7. **Compress** (`babynames compress <site dir>`): after the frontend build, write `.gz` and `.zst` copies of every text asset over 1 KB. Both use only the standard library (`gzip`, and `compression.zstd` from Python 3.14+). Brotli would need a third-party package, and zstd compresses about as well; browsers without zstd support fall back to gzip.
 
-**M0 result:** the build reads and validates all 2,117,219 rows and writes 1,477 files in about 3 seconds.
+**M0 result:** the build reads and validates all 2,180,466 rows and writes 1,508 files in about 3 seconds.
 
 ### 6.3 Data artifacts (built in M0)
 
 | File | Contents | Measured size (gzip) | Loaded when |
 |---|---|---|---|
-| `meta.json` | Year range, per-year totals and distinct counts, vintage, version, shard list | ~4 KB | App start |
+| `meta.json` | Year range, per-year totals and distinct counts, vintage, version, shard list | ~5 KB | App start |
 | `search/top.json` | The 10k most popular names as `[name, F total, M total]`, alphabetical | 72 KB | App start (idle) |
-| `search/{a..z}.json` | All names, one file per first letter, same row format | ≤ 55 KB each | Typing a rare name |
-| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,305 shards) | median 4 KB, max 70 KB | Opening a name |
+| `search/{a..z}.json` | All names, one file per first letter, same row format | ≤ 57 KB each | Typing a rare name |
+| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,334 shards) | median 2 KB, max 71 KB | Opening a name |
 | `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
 | `stories/*.json` | Precomputed discovery datasets | ~5–30 KB each | Discover cards |
 | `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
@@ -229,8 +229,8 @@ Steps:
   - Add a short comment the first time each Svelte concept appears in the codebase.
   - Keep `docs/svelte-notes.md` as a running learning log of each concept, where it is used, and links to the official tutorial.
   - Introduce concepts in milestone order: components and props → runes and reactivity → routing and `load` functions → stores and context → transitions and actions.
-- **Routing (as built in M1):** `/`, `/about`, `/year` and all 144 `/year/:year` pages are prerendered to HTML. Name and compare pages are rendered in the browser from a `200.html` fallback. Prerendering popular name pages for SEO and link previews is deferred: SvelteKit would inline each page's whole data shard into the HTML, so it needs a different loading approach first.
-- **Charts (changed in M1):** a hand-written SVG line chart component (`LineChart.svelte`) instead of uPlot. With at most 144 points × 6 series, SVG is fast enough. It costs no extra bundle size, gives full control over accessibility (keyboard "slider" over the years, table view, direct labels), and is good Svelte practice.
+- **Routing (as built in M1):** `/`, `/about`, `/year` and all 146 `/year/:year` pages are prerendered to HTML. Name and compare pages are rendered in the browser from a `200.html` fallback. Prerendering popular name pages for SEO and link previews is deferred: SvelteKit would inline each page's whole data shard into the HTML, so it needs a different loading approach first.
+- **Charts (changed in M1):** a hand-written SVG line chart component (`LineChart.svelte`) instead of uPlot. With at most 146 points × 6 series, SVG is fast enough. It costs no extra bundle size, gives full control over accessibility (keyboard "slider" over the years, table view, direct labels), and is good Svelte practice.
 - **State:** the URL is the source of truth for view state. `localStorage` holds only conveniences (theme, recent searches, game best scores).
 - **Search:** in-memory prefix matching over the sorted name list, plus a small fuzzy fallback (edit distance ≤ 1) for typos. This needs no library.
 - **Caching:** a service worker caches data shards (stale-while-revalidate) for instant repeat visits and basic offline use. This is P1.
@@ -274,7 +274,7 @@ Requirements in both phases:
 ## 8. UX and visual design direction
 
 - **Tone:** warm, playful, and trustworthy, like a modern almanac rather than a dashboard.
-- **Home page:** one big search box ("What's your name?"), a "Born in ___?" year picker, and a rotating row of story cards (e.g. *"In 1950, a third of male babies got a top-10 name. In 2023, fewer than 1 in 12 did."*).
+- **Home page:** one big search box ("What's your name?"), a "Born in ___?" year picker, and a rotating row of story cards (e.g. *"In 1950, a third of male babies got a top-10 name. In 2025, fewer than 1 in 12 did."*).
 - **Name page layout:** the name set in large display type, a one-line trend verdict, the full-width chart, a stat tiles row, and then the similar names and name family sections.
 - **Charts:** clean axes, era annotations (world wars, baby boom) as light background bands, and direct labels instead of legends where possible.
 - **Microinteractions:** chart lines draw in on load (unless reduced motion is on), plus subtle confetti when a game score beats the player's personal best.
@@ -287,7 +287,7 @@ Requirements in both phases:
 - **Pipeline (pytest):**
   - Per-year sums equal the raw file sums.
   - Ranks match the order in the raw files, including alphabetical tie-breaking.
-  - Every series round-trips: decoding the shards gives back exactly the 2,117,219 source rows.
+  - Every series round-trips: decoding the shards gives back exactly the 2,180,466 source rows.
   - Golden-file snapshot tests for a handful of names (Mary, Linda, Jennifer, Liam, Leslie).
 - **Frontend unit (Vitest):** metric derivation, search ranking, URL state encoding and decoding, and trend-label logic.
 - **End-to-end (Playwright):** search → name → compare → share URL round-trip; year view; one game loop.

@@ -5,7 +5,7 @@
 
 	let { data }: PageProps = $props();
 
-	// Group the years by decade, newest first: [[2020, [2020, 2021, 2022, 2023]], ...]
+	// Group the years by decade, newest first: [[2020, [2020, 2021, ...]], ...]
 	let decades = $derived.by(() => {
 		const [first, last] = data.meta.years;
 		const groups = new Map<number, number[]>();

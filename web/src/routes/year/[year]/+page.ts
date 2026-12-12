@@ -3,7 +3,7 @@ import { loadMeta, loadYear } from '#lib/data.ts';
 import type { PageLoad } from './$types';
 
 // These pages are prerendered (the setting is inherited from +layout.ts). The build finds
-// all 144 of them by following links, starting from /year, which links to every year.
+// all of them by following links, starting from /year, which links to every year.
 export const load: PageLoad = async ({ params, fetch }) => {
 	const meta = await loadMeta(fetch);
 	const year = Number(params.year);

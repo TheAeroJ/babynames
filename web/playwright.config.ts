@@ -12,7 +12,9 @@ export default defineConfig({
 	use: { baseURL: external ?? 'http://localhost:4173' },
 	projects: [
 		{ name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-		{ name: 'mobile', use: { ...devices['Pixel 7'] } }
+		{ name: 'mobile', use: { ...devices['Pixel 7'] } },
+		// WebKit is the engine behind every iPhone browser.
+		{ name: 'iphone', use: { ...devices['iPhone 15'] } }
 	],
 	webServer: external
 		? undefined

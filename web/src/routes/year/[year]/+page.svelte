@@ -1,7 +1,7 @@
 <script lang="ts">
 	import YearList from '#lib/components/YearList.svelte';
-	import { formatCount, formatRank } from '#lib/format.ts';
-	import { SEX_LABEL, SEXES, type DebutRow, type MoverRow } from '#lib/types.ts';
+	import { formatChange, formatCount, formatPerMillion } from '#lib/format.ts';
+	import { SEX_LABEL, SEXES, type DebutRow, type MoverRow, type Sex } from '#lib/types.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
@@ -13,6 +13,10 @@
 	let [first, last] = $derived(data.meta.years);
 	let hasPrevious = $derived(year > first);
 	let allYears = $derived(Array.from({ length: last - first + 1 }, (_, i) => last - i));
+	// Every year's totals are in meta.json, so shares of births can be worked out here.
+	function perMillion(count: number, sex: Sex, inYear: number) {
+		return (count / data.meta.totals[sex][inYear - first]) * 1_000_000;
+	}
 	const yearHref = (y: number) => resolve('/year/[year]', { year: String(y) });
 </script>
 
@@ -23,14 +27,19 @@
 
 <!-- SVELTE: snippets are reusable chunks of markup defined inside a component. These two are
      used once per sex below, with different data each time. -->
-{#snippet movers(title: string, rows: MoverRow[] | null)}
+{#snippet movers(title: string, sex: Sex, rows: MoverRow[] | null)}
 	{#if rows?.length}
 		<h3>{title}</h3>
 		<ul class="mini">
-			{#each rows as [name, rank, prev, count] (name)}
+			{#each rows as [name, count, prevCount] (name)}
+				{@const now = perMillion(count, sex, year)}
+				{@const before = perMillion(prevCount, sex, year - 1)}
 				<li>
 					<a href={resolve('/name/[name]', { name })}>{name}</a>
-					<span class="muted num">{formatRank(prev)} → {formatRank(rank)} · {formatCount(count)}</span>
+					<span class="muted num">
+						{formatPerMillion(before)} → {formatPerMillion(now)}
+						<strong class="change">{formatChange(now, before)}</strong>
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -79,15 +88,16 @@
 {#if hasPrevious}
 	<h2 class="section">On the move</h2>
 	<p class="muted">
-		Names in the top 1,000 with the biggest jumps in rank since {year - 1}, and names given for the very
-		first time.
+		Names whose popularity changed most since {year - 1}, in babies per million births, and names
+		given for the very first time. The order favors changes too big to be chance, so a few extra
+		babies with a rare name don't count for much. <a href={resolve('/about')}>How it's calculated</a>
 	</p>
 	<div class="columns">
 		{#each SEXES as sex (sex)}
 			<section class="card">
 				<h2 class="small"><span class="key" style:color="var(--sex-{sex})"></span>{SEX_LABEL[sex]}</h2>
-				{@render movers('Biggest climbers', summary.climbers[sex])}
-				{@render movers('Biggest fallers', summary.fallers[sex])}
+				{@render movers('Biggest risers', sex, summary.climbers[sex])}
+				{@render movers('Biggest fallers', sex, summary.fallers[sex])}
 				{@render debuts(summary.debuts[sex])}
 			</section>
 		{/each}
@@ -157,5 +167,11 @@
 	}
 	.mini span {
 		font-size: 0.85rem;
+	}
+	.change {
+		display: inline-block;
+		min-width: 3.2rem;
+		text-align: right;
+		color: var(--ink);
 	}
 </style>

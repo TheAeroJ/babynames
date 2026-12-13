@@ -24,6 +24,7 @@ To find a name's shard, the client lowercases the name and picks the longest key
 
 import hashlib
 import json
+import math
 import shutil
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -38,7 +39,7 @@ SOURCE_VINTAGE = "2026-03-01"
 SEARCH_TOP_N = 10_000
 YEAR_TOP_N = 100
 MOVERS_N = 10
-MOVERS_MAX_RANK = 1000  # only names ranked this high (in the relevant year) count as movers
+MOVERS_MAX_RANK = 1000  # only names ranked this high in either year count as movers
 # Uncompressed size before a 2-letter shard is split by its third letter, and so on.
 # Numeric JSON compresses roughly 3x, so this keeps each fetch under the
 # 100 KB compressed budget in docs/DESIGN.md §7.
@@ -123,6 +124,19 @@ def shard_for(name: str, keys: set[str]) -> str:
     raise KeyError(name)
 
 
+def change_score(count: int, total: int, prev_count: int, prev_total: int) -> float:
+    """How far a name's share of births moved, measured against chance (a two-proportion z-score).
+
+    Comparing ranks or percentages rewards rare names, where a few extra births look like a
+    huge jump. Comparing raw births rewards names that are simply common. Dividing the
+    change in share by the variation expected from chance alone balances the two. Using
+    shares also cancels out years when births as a whole rose or fell.
+    """
+    pooled = (count + prev_count) / (total + prev_total)
+    chance = math.sqrt(pooled * (1 - pooled) * (1 / total + 1 / prev_total))
+    return (count / total - prev_count / prev_total) / chance if chance else 0.0
+
+
 def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[str, str], int]) -> dict:
     out: dict = {
         "year": yd.year,
@@ -145,15 +159,18 @@ def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[st
             out["climbers"][sex] = out["fallers"][sex] = out["debuts"][sex] = None
             continue
 
-        counts = dict(rows)
-        both = [n for n in cur_rank if n in prev_rank]
-        # Rows: [name, rank, previous rank, count]. Ratios favor big relative jumps.
-        climbers = [n for n in both if cur_rank[n] <= MOVERS_MAX_RANK and prev_rank[n] > cur_rank[n]]
-        climbers.sort(key=lambda n: (-prev_rank[n] / cur_rank[n], cur_rank[n]))
-        fallers = [n for n in both if prev_rank[n] <= MOVERS_MAX_RANK and cur_rank[n] > prev_rank[n]]
-        fallers.sort(key=lambda n: (-cur_rank[n] / prev_rank[n], prev_rank[n]))
-        out["climbers"][sex] = [[n, cur_rank[n], prev_rank[n], counts[n]] for n in climbers[:MOVERS_N]]
-        out["fallers"][sex] = [[n, cur_rank[n], prev_rank[n], counts[n]] for n in fallers[:MOVERS_N]]
+        # Rows: [name, count, previous count], biggest change first.
+        now, before = dict(rows), dict(prev.ranked[sex])
+        total, prev_total = yd.total(sex), prev.total(sex)
+        scores = {
+            name: change_score(now[name], total, before[name], prev_total)
+            for name in now
+            if name in before and min(cur_rank[name], prev_rank[name]) <= MOVERS_MAX_RANK
+        }
+        climbers = sorted((n for n in scores if scores[n] > 0), key=lambda n: (-scores[n], n))
+        fallers = sorted((n for n in scores if scores[n] < 0), key=lambda n: (scores[n], n))
+        out["climbers"][sex] = [[n, now[n], before[n]] for n in climbers[:MOVERS_N]]
+        out["fallers"][sex] = [[n, now[n], before[n]] for n in fallers[:MOVERS_N]]
 
         # Rows are already in rank order, so the first matches are the biggest debuts.
         out["debuts"][sex] = [

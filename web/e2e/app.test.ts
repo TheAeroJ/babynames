@@ -117,6 +117,14 @@ test('year pages are prerendered and link between years', async ({ page }) => {
 	await expect(page).toHaveURL(/\/year\/1991$/);
 });
 
+test('the biggest risers are real changes, shown as a share of births', async ({ page }) => {
+	await page.goto('/year/1925');
+	const male = page.locator('section', { has: page.getByRole('heading', { name: 'Biggest risers' }) }).nth(1);
+	const billy = male.getByRole('listitem').filter({ hasText: 'Billy' });
+	await expect(billy).toContainText('+31%');
+	await expect(male.getByRole('link', { name: 'Eddy', exact: true })).toHaveCount(0);
+});
+
 test('a year list expands to every name, filters, and survives going back', async ({ page }) => {
 	await page.goto('/year/2025', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'All 17,297' }).click();

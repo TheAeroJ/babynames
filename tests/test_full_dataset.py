@@ -92,6 +92,14 @@ def test_known_values(out):
     assert y2025["top"]["M"][0][:2] == ["Liam", 20818]
 
 
+def test_movers_are_real_changes_not_noise(out):
+    """In 1925, Billy's surge must beat rare names such as Eddy (26 to 47 births)."""
+    y1925 = json.loads((out / "years/1925.json").read_text())
+    climbers = [row[0] for row in y1925["climbers"]["M"]]
+    assert climbers[0] == "Billy"
+    assert "Eddy" not in climbers
+
+
 def test_every_file_fits_the_fetch_budget(out):
     for path in out.rglob("*.json"):
         size = len(gzip.compress(path.read_bytes(), compresslevel=9))

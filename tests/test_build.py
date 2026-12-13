@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from babynames.build import build, build_series, plan_shards, shard_for
+from babynames.build import build, build_series, change_score, plan_shards, shard_for
 from babynames.ingest import read_all
 
 YEARS = {
@@ -54,12 +54,28 @@ def test_build_writes_expected_files(years, tmp_path):
 
     y2001 = json.loads((out / "years/2001.json").read_text())
     assert y2001["top"]["F"] == [["Cleo", 40, 2], ["Ann", 25, 1]]
-    assert y2001["climbers"]["F"] == [["Cleo", 1, 2, 40]]
-    assert y2001["fallers"]["F"] == [["Ann", 2, 1, 25]]
+    assert y2001["climbers"]["F"] == [["Cleo", 40, 20]]
+    assert y2001["fallers"]["F"] == [["Ann", 25, 30]]
 
     y2002 = json.loads((out / "years/2002.json").read_text())
     assert y2002["debuts"]["F"] == [["Nia", 5]]  # Zoe returns but isn't a debut
     assert json.loads((out / "years/2000.json").read_text())["climbers"]["F"] is None
+
+
+def test_change_score_balances_rare_and_common_names():
+    million = 1_000_000
+    surge = change_score(900, million, 300, million)
+    # A rare name gaining a few births scores low, even though it also tripled.
+    assert surge > 3 * change_score(15, million, 5, million)
+    # So does a very common name that barely moved, even though it gained more births.
+    assert surge > 3 * change_score(20_700, million, 20_000, million)
+    # Falls mirror rises.
+    assert change_score(300, million, 900, million) == -surge
+
+
+def test_change_score_ignores_growth_in_total_births():
+    assert change_score(200, 2_000_000, 100, 1_000_000) == 0
+    assert change_score(110, 2_000_000, 100, 1_000_000) < 0  # more babies, smaller share
 
 
 def test_year_name_files_list_every_name(years, tmp_path, monkeypatch):

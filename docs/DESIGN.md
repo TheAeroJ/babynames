@@ -108,7 +108,7 @@ The heart of the app.
 ### 5.4 Year view: `/year/:year` (P0)
 - Top 100 names per sex, with rank movement versus the previous year (▲ ▼ NEW).
 - Each list expands to **every name** in that year's file, with a filter box. The full list is downloaded only when opened, and Back returns to the same place in it. Movement stops at rank 1,000: below that most names are tied and ranked alphabetically, so it would be noise.
-- Biggest climbers and fallers for that year, among names above a minimum volume.
+- Biggest risers and fallers for that year, scored so that small wobbles in rare names don't crowd out real changes (§6.3).
 - Debut names: names appearing for the first time.
 - A "Born in ___?" entry point from the home page. This is a very personal and shareable hook.
 - **(P1)** An animated bar-chart race of the top 10 across a chosen range of decades.
@@ -221,7 +221,7 @@ Steps:
 
 **Shard lookup:** names are grouped by their first two letters. A group over 200 KB uncompressed is split by the next letter, repeatedly; for example `mar` → `mary`. The client lowercases the name and uses the **longest key in `meta.shards` that is a prefix of it**.
 
-**Movers:** climbers and fallers are names ranked in the top 1,000 (this year for climbers, last year for fallers), ordered by the ratio between their two ranks. This favors big relative jumps, such as 1,666 → 806 or 11 → 6. Debuts are names appearing for the first time for that sex.
+**Movers:** risers and fallers are names listed in both years and ranked in the top 1,000 in at least one. They are ordered by a two-proportion z-score: the change in the name's share of births divided by the variation expected from chance. Rows are `[name, count, previous count]`, and the page shows births per million. An earlier version used the ratio of ranks, which filled the lists with rare names, because ranks sit close together at the bottom. Raw births would have the opposite problem and favor names that are simply common. Debuts are names appearing for the first time for that sex.
 
 ### 6.4 Frontend
 - **Framework (decided):** **SvelteKit 3** (Svelte 5) with `adapter-static`, Vite, and TypeScript, on Node 24 LTS (pinned in `.nvmrc`). The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.

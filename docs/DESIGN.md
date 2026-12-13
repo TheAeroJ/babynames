@@ -115,7 +115,7 @@ The heart of the app.
 - **(P1)** An animated bar-chart race of the top 10 across a chosen range of decades.
 
 ### 5.5 Trends & discoveries: `/discover` (P1)
-**Built in M2** as one prerendered page with seven sections. Average name length is part of the letters section, and the "extinct" list needs a name's peak to be in 1920 or earlier.
+**Built in M2** as one prerendered page with seven sections. The letters section greys out letters that never reached 2% of girls or of boys in any year (counted separately for first and last letters). Average name length is part of the same section, and the "extinct" list needs a name's peak to be in 1920 or earlier.
 
 Precomputed "story" cards, each linking into the name, year, or compare view:
 - **Diversity explosion:** the share of births going to the top 10 / top 100 names over time, and distinct names per year.

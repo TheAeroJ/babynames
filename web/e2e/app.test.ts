@@ -270,3 +270,22 @@ test('the letter chart follows the chosen letter and keeps it in the URL', async
 	await expect(letters.getByLabel('Names that')).toHaveValue('first');
 	await expect(letters.getByLabel('Letter', { exact: true })).toHaveValue('a');
 });
+
+test('letters too rare to chart cannot be picked', async ({ page }) => {
+	await page.goto('/discover?letter=first-j');
+	const letters = page.getByRole('region', { name: 'Every generation has its letters' });
+	const letter = letters.getByLabel('Letter', { exact: true });
+	const note = letters.getByText(/can't be picked/);
+	await expect(letter).toHaveValue('j');
+	await expect(letter.locator('option:disabled')).toHaveText(['Q', 'U', 'X', 'Y', 'Z']);
+	await expect(note).toContainText('names that start with them reach 2%');
+
+	// Hardly any names end in J, so switching ends moves to a letter that can be shown.
+	await letters.getByLabel('Names that').selectOption('last');
+	await expect(letter).toHaveValue('n');
+	await expect(page).toHaveURL(/\?letter=last-n$/);
+	await expect(note).toContainText('C, F, G, J, P, Q, U, V, X, Z');
+
+	await page.goto('/discover?letter=last-q'); // an old or hand-typed link
+	await expect(letter).toHaveValue('n');
+});

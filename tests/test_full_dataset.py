@@ -8,6 +8,7 @@ import pytest
 
 from babynames.build import shard_for
 from babynames.build import build as run_build
+from babynames.families import load_overrides
 from babynames.ingest import SEXES, read_all
 from babynames.quirks import load_quirks
 
@@ -25,7 +26,7 @@ def years():
 @pytest.fixture(scope="module")
 def out(years, tmp_path_factory):
     out = tmp_path_factory.mktemp("data")
-    run_build(years, out, load_quirks(QUIRKS))
+    run_build(years, out, load_quirks(QUIRKS), load_overrides(REPO / "data/name_families.toml"))
     return out
 
 
@@ -39,7 +40,7 @@ def test_every_source_row_round_trips_through_the_shards(years, out):
         cache[key] = json.loads((out / "names" / f"{key}.json").read_text())
         for name, by_sex in cache[key].items():
             assert shard_for(name, keys) == key, f"{name} is in the wrong shard"
-            for sex, s in by_sex.items():
+            for sex, s in ((sex, by_sex[sex]) for sex in SEXES if sex in by_sex):
                 assert len(s["c"]) == len(s["r"])
                 for i, (count, rank) in enumerate(zip(s["c"], s["r"])):
                     assert (count == 0) == (rank == 0)
@@ -81,6 +82,26 @@ def test_year_name_files_match_the_source(years, out):
         for sex in SEXES:
             rows = json.loads((out / f"years/{yd.year}-{sex}.json").read_text())
             assert [(r[0], r[1]) for r in rows] == list(yd.ranked[sex])
+
+
+def test_family_files_add_up(out):
+    meta = json.loads((out / "meta.json").read_text())
+    family_keys, name_keys = set(meta["familyShards"]), set(meta["shards"])
+
+    def entry(folder, keys, name):
+        return json.loads((out / folder / f"{shard_for(name, keys)}.json").read_text())[name]
+
+    aiden = entry("families", family_keys, "Aiden")
+    i = 2010 - aiden["M"]["y0"]
+    expected = 0
+    for member, female, male in aiden["members"]:
+        data = entry("names", name_keys, member)
+        assert data["fam"] == "Aiden"
+        assert [sum(data.get(sex, {"c": []})["c"]) for sex in SEXES] == [female, male]
+        if "M" in data and 0 <= 2010 - data["M"]["y0"] < len(data["M"]["c"]):
+            expected += data["M"]["c"][2010 - data["M"]["y0"]]
+    assert aiden["M"]["c"][i] == expected
+    assert aiden["M"]["r"][i] == 1  # together, they beat every single spelling that year
 
 
 def test_known_values(out):

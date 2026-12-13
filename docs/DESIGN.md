@@ -136,38 +136,30 @@ Curated, precomputed "story" cards, each linking into the name, year, or compare
 ### 5.8 Name families: spelling-variant grouping (P1)
 The goal is to treat Aiden, Aidan, Ayden, and Aden as one "family" when that is useful, so users can see the combined picture. The groups are formed by an algorithm and corrected with manual overrides. **Precision matters more than recall:** a wrong merge (Mario counted as a form of Maria) is more embarrassing than a missed one.
 
-**Pipeline stage (`babynames families`):**
-1. **Candidates:** only names with **≥ 500 total births** can lead a family (confirmed, D9). Rarer names can join one but never anchor it. For each name, propose candidate variants that meet one of these tests:
-   - the same phonetic key (Double Metaphone primary code, implemented in-house so the build stays stdlib-only);
-   - a Damerau-Levenshtein distance ≤ 1 (≤ 2 for names of 7+ letters), with the same first sound.
-2. **Scoring:** combine three signals: phonetic agreement, edit distance, and **trajectory correlation**. True variants usually rise and fall together (Aiden and Ayden do), while look-alikes such as Mario and Maria do not. Also penalize pairs with very different female/male mixes.
-3. **Grouping without chaining:** the most popular name in each candidate set becomes the **canonical name**. A name joins a family only if it scores directly against the canonical, never through a chain of intermediate names. This stops drift like Mary → Marie → Maria → Mario.
-4. **Overrides:** a version-controlled file, `data/name_families.toml`, applied after the algorithm:
+**How it works (built in M2, `src/babynames/families.py` and `sounds.py`):**
+1. **Sound:** two names can only match if they share a pronunciation key. Double Metaphone was the original plan, but it drops most vowels and gives Kate and Katie, or Maria and Mario, the same code. The key used instead keeps the consonants, the first vowel sound and the ending, and lists every plausible reading of ambiguous spellings.
+2. **Score:** mostly how alike the two popularity curves are. Costs are subtracted for a different female/male mix, large spelling differences, a different number of syllables, and a different stressed ending (Christine/Kristen, Alana/Alina). The cutoff is 0.72.
+3. **Grouping without chaining:** names are taken from most to least popular. Each joins the best-scoring leader it matches directly, or leads its own family. This stops drift like Mary → Marie → Maria → Mario. Leaders need **≥ 500 total births** (D9); members need ≥ 100, because rarer names have curves too patchy to judge.
+4. **Overrides:** [`data/name_families.toml`](../data/name_families.toml), applied with the algorithm:
    ```toml
-   [[merge]]           # force these names into one family
-   names = ["Catherine", "Katherine", "Kathryn", "Katharine"]
-   canonical = "Katherine"
-
-   [[split]]           # never group these, regardless of score
-   names = ["Maria", "Mario"]
-
-   [[exclude]]         # never assign this name to any family
-   names = ["Jean"]
+   merge = [["Steven", "Stephen"]]             # one family; the first name leads
+   split = [["Rachel", "Rachelle", "Raquel"]]  # keep all of these apart
+   exclude = ["Unknown"]                       # never in a family
    ```
 5. **Review tooling:**
-   - The build prints a diff of families that changed since the last build.
-   - `babynames families review --name Aiden` explains why each member was included or rejected.
-   - A CSV lists borderline pairs, sorted by birth volume, so the overrides file can be curated efficiently starting with the names people will actually look up.
-6. **Evaluation:** a hand-labeled gold set, [`data/name_families_gold.toml`](../data/name_families_gold.toml), is kept in the repo. The tests report precision and recall against it and fail if **pairwise precision drops below 95%** (confirmed, D9).
-   - **`[[family]]` entries** list the true members of a family. Every pair of members counts as a positive.
-   - **`[[distinct]]` entries** are hard negatives: look-alike pairs that must never share a family, such as Maria/Mario, Frances/Francis, and Kate/Katie.
-   - Each family is tagged `confidence = "sure"` or `"review"`. Precision is reported overall and on the "sure" subset alone.
+   - `babynames build` lists the families that changed since the last build.
+   - `babynames families review --name Aiden` explains why each name was included or rejected.
+   - `babynames families borderline` prints close calls as CSV, most common names first.
+6. **Evaluation:** a hand-labeled gold set, [`data/name_families_gold.toml`](../data/name_families_gold.toml) (175 families, 61 distinct pairs). Tests fail if **pairwise precision drops below 95%** (D9) for the algorithm alone, so that overrides can't hide a broken rule.
+   - **`[[family]]` entries** list the true members of a family; every pair of members counts as a positive.
+   - **`[[distinct]]` entries** are look-alike pairs that must never share a family, such as Maria/Mario.
    - **Labeling rule:** a family is *one name spelled different ways*. Nicknames, forms in other languages, female/male counterparts, and names that only look alike are all excluded.
-   - The first draft has 176 families (527 names) and 60 distinct pairs. It was generated from the data and is awaiting your review.
+
+**Result:** 5,294 families. On the gold set the algorithm alone reaches 99% precision and 88% recall, and 100% for both with overrides. Those figures are flattering, because the rules and overrides were tuned against the gold set. In a random sample of 230 pairs outside it, weighted by births and judged by Claude, about 95% looked right. The obvious errors found there were then fixed. Expect some mistakes among less common names.
 
 **In the UI:**
-- The name page shows its family, links to each member, and has a "show family combined" chart toggle.
-- Compare accepts families as series.
+- The name page shows its family, links to each member, and has a "Combine all spellings" chart toggle (`?all=1`). ✅
+- Compare accepts families as series. (Not built yet.)
 - (P2) The year view can optionally rank families instead of exact spellings. Rankings can change noticeably when spellings are combined, which could make a good Discover story.
 - Families are always labeled as *estimated groupings*. The about page explains the method.
 
@@ -201,7 +193,7 @@ Steps:
 6. **Emit** compact JSON. `meta.json` carries a `version` hash of all outputs for cache-busting, and the build is deterministic: the same input always gives the same bytes.
 7. **Compress** (`babynames compress <site dir>`): after the frontend build, write `.gz` and `.zst` copies of every text asset over 1 KB. Both use only the standard library (`gzip`, and `compression.zstd` from Python 3.14+). Brotli would need a third-party package, and zstd compresses about as well; browsers without zstd support fall back to gzip.
 
-**M0 result:** the build reads and validates all 2,181,032 rows and writes 1,802 files in about 3 seconds.
+**M0 result:** the build reads and validates all 2,181,032 rows and writes 2,104 files in about 7 seconds.
 
 ### 6.3 Data artifacts (built in M0)
 
@@ -210,7 +202,8 @@ Steps:
 | `meta.json` | Year range, per-year totals and distinct counts, vintage, version, shard list | ~5 KB | App start |
 | `search/top.json` | The 10k most popular names as `[name, F total, M total]`, alphabetical | 72 KB | App start (idle) |
 | `search/{a..z}.json` | All names, one file per first letter, same row format | ≤ 57 KB each | Typing a rare name |
-| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,336 shards) | median 2 KB, max 71 KB | Opening a name |
+| `names/{prefix}.json` | Year-by-year counts and ranks for every name with that prefix (1,379 shards) | median 2 KB, max 71 KB | Opening a name |
+| `families/{prefix}.json` | Each family's members with totals, and its combined counts by sex (259 shards) | median 3 KB, max 63 KB | Opening a name that has a family |
 | `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
 | `years/{year}-{F,M}.json` | Every name for one year and sex in rank order, as `[name, count]`, plus the previous rank for the top 1,000 | median 27 KB, max 85 KB | Expanding a year list |
 | `stories/*.json` | Precomputed discovery datasets | ~5–30 KB each | Discover cards |
@@ -218,7 +211,7 @@ Steps:
 
 `stories/` and `games/` are planned for M2 and M3.
 
-**Series encoding:** `{"Mary": {"F": {"y0": 1880, "c": [7065, ...], "r": [1, ...]}, "M": {...}}}`. `c` holds counts and `r` official ranks, densely from `y0` to the series' last year, with 0/0 for years below the threshold. Ranks are stored because the client can't recompute them without every name. Per-million values are derived on the client from the `meta.json` totals.
+**Series encoding:** `{"Mary": {"F": {"y0": 1880, "c": [7065, ...], "r": [1, ...]}, "M": {...}}}`. `c` holds counts and `r` official ranks, densely from `y0` to the series' last year, with 0/0 for years below the threshold. A name in a family also has `"fam"`, the name that leads it. Ranks are stored because the client can't recompute them without every name. Per-million values are derived on the client from the `meta.json` totals.
 
 **Shard lookup:** names are grouped by their first two letters. A group over 200 KB uncompressed is split by the next letter, repeatedly; for example `mar` → `mary`. The client lowercases the name and uses the **longest key in `meta.shards` that is a prefix of it**.
 
@@ -304,7 +297,7 @@ Requirements in both phases:
 |---|---|---|
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
 | **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
-| **M2: Discover + families** | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
+| **M2: Discover + families** (families ✅) | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
 | **M3: Play & polish** | Games, share cards, service worker, bar-chart race | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
 
@@ -323,11 +316,11 @@ Requirements in both phases:
 | D6 | Sex labels | Female / Male. |
 | D7 | Data refresh | Manual. |
 | D8 | Homelab access | Exposed as a resource through Pangolin (a VPS tunneled to the homelab). Pangolin handles TLS and access control (§6.5). |
-| D9 | Name family thresholds | ≥ 500 total births to lead a family; ≥ 95% pairwise precision on the gold set. The gold set was drafted by Claude and is awaiting review. |
+| D9 | Name family thresholds | ≥ 500 total births to lead a family; ≥ 95% pairwise precision on the gold set. The gold set was drafted by Claude and reviewed by the owner. |
 | D10 | Similar trajectories | Exclude the name's own family members. |
 
 ### Still open
-- **Q11. Gold-set review:** confirm or correct the 20 families marked `review` in `data/name_families_gold.toml`. These are mostly judgment calls about names used for both sexes (Riley/Rylee, Jordan/Jordyn) and pronunciation (Camila/Camilla, Steven/Stephen).
+Nothing at the moment.
 
 ## 12. Future / reach goals
 - **Living-population estimates** ("How many Gertrudes are alive today?", "median age of living Lindas"). These need survival probabilities by birth year and sex. A possible source to evaluate is the **SSA Office of the Chief Actuary cohort life tables** (Actuarial Study No. 120, *Life Tables for the United States Social Security Area 1900–2100*). It is public and matches this dataset's SSA origin, but it would need to be extracted and checked. The estimates would be labeled clearly as modeled.

@@ -40,7 +40,8 @@
 			can have gaps.
 		</li>
 		<li>
-			<strong>Exact spellings.</strong> Aiden, Aidan and Ayden are counted as separate names.
+			<strong>Exact spellings.</strong> Aiden, Aidan and Ayden are counted as separate names. Name pages
+			also show an estimate of which spellings belong together.
 		</li>
 		<li>
 			<strong>A few entries that aren't really names.</strong> Some are stand-ins such as “Infant”,
@@ -76,6 +77,14 @@
 			z-score). Going by rank or percentage alone would fill the lists with rare names, where a
 			few extra babies look like a huge jump. Names need to be in the top 1,000 in at least one of the
 			two years, and listed in both.
+		</dd>
+		<dt>Spellings</dt>
+		<dd>
+			Our own estimate; SSA doesn't group names. Two spellings are grouped when they sound alike, were
+			popular at the same times, and were given to a similar mix of girls and boys. Each is compared
+			with the family's most common spelling, and some families are corrected by hand. Nicknames (Kate
+			and Katie) and forms from other languages (John and Juan) stay separate. Spellings with fewer than
+			100 babies in total aren't grouped.
 		</dd>
 		<dt>Typical birth year</dt>
 		<dd>

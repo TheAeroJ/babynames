@@ -11,7 +11,7 @@
 import { asset } from '$app/paths';
 import type { AssetPath } from '$app/types';
 import { shardFor } from './names';
-import type { Meta, NameData, SearchRow, Sex, YearNameRow, YearSummary } from './types';
+import type { Family, Meta, NameData, SearchRow, Sex, YearNameRow, YearSummary } from './types';
 
 type Fetch = typeof fetch;
 
@@ -44,16 +44,28 @@ export function loadMeta(fetch: Fetch): Promise<Meta> {
 	return getJson<Meta>(fetch, 'meta.json', null);
 }
 
-let shardSet: { version: string; keys: Set<string> } | null = null;
+const shardSets = new WeakMap<string[], Set<string>>();
+
+/** The entry for `name` in a folder of files split up by the start of the name. */
+async function loadSharded<T>(fetch: Fetch, folder: string, shards: string[], name: string, version: string) {
+	let keys = shardSets.get(shards);
+	if (!keys) shardSets.set(shards, (keys = new Set(shards)));
+	const key = shardFor(name, keys);
+	if (!key) return null;
+	const shard = await getJson<Record<string, T>>(fetch, `${folder}/${key}.json`, version);
+	return shard[name] ?? null;
+}
 
 /** A name's data, or null if the dataset doesn't have it. `name` must already be normalized. */
 export async function loadName(fetch: Fetch, name: string): Promise<NameData | null> {
 	const meta = await loadMeta(fetch);
-	if (shardSet?.version !== meta.version) shardSet = { version: meta.version, keys: new Set(meta.shards) };
-	const key = shardFor(name, shardSet.keys);
-	if (!key) return null;
-	const shard = await getJson<Record<string, NameData>>(fetch, `names/${key}.json`, meta.version);
-	return shard[name] ?? null;
+	return loadSharded<NameData>(fetch, 'names', meta.shards, name, meta.version);
+}
+
+/** A spelling family, by its leading name (`fam` in a name's data). */
+export async function loadFamily(fetch: Fetch, leader: string): Promise<Family | null> {
+	const meta = await loadMeta(fetch);
+	return loadSharded<Family>(fetch, 'families', meta.familyShards, leader, meta.version);
 }
 
 export async function loadYear(fetch: Fetch, year: number): Promise<YearSummary> {

@@ -36,6 +36,7 @@ A value calculated from other reactive values, and recalculated automatically wh
 - `{#each items as item, i (key)}` repeats content for a list. The `(key)` tells Svelte which item is which when the list changes.
 - `{@const x = ...}` declares a local constant inside a block (`LineChart.svelte`, `YearList.svelte`).
 - `{#if found.trend}` also narrows the type: inside the block, TypeScript knows `found.trend` exists (`routes/name/[name]/+page.svelte`).
+- `{#key value}` … `{/key}` rebuilds its contents from scratch when the value changes. The game pages use it so a new game starts with fresh state (`routes/play/decade/+page.svelte`).
 - `class:name={condition}` and `style:color={value}` set a class or a style property (`SearchBox.svelte`, `LineChart.svelte`).
 - `onclick={handler}` and other event attributes attach handlers; they're plain HTML attribute names.
 
@@ -94,6 +95,8 @@ routes/year/[year]/+page.svelte  → /year/1990
 ### 12. Loading data: `+page.ts` and `load`
 A `load` function runs before its page renders. Whatever it returns becomes the page's `data` prop, typed automatically through `./$types` (`PageLoad`, `PageProps`). Use the `fetch` it provides: it works during prerendering, and SvelteKit can reuse its responses when the page starts up in the browser.
 → `routes/name/[name]/+page.ts`, `routes/year/[year]/+page.ts`
+
+A `load` function can call `redirect(307, url)` to send the visitor somewhere else. The games use it to add a game number to the address (`routes/play/decade/+page.ts`).
 
 A `load` function can also return a promise without awaiting it. The page renders right away, and an `{#await}` block fills in when the data arrives. The name page does this for its spellings (`routes/name/[name]/+page.ts`, `FamilySection.svelte`).
 

@@ -127,8 +127,10 @@ Precomputed "story" cards, each linking into the name, year, or compare view:
 - **Extinct names:** names popular before 1920 that no longer reach the threshold.
 
 ### 5.6 Play: `/play` (P1–P2)
-- **Guess the Decade (P1):** shown a set of five names from one year, guess the decade. Score by distance.
-- **Higher or Lower (P1):** was *Name A* or *Name B* more popular in year Y?
+**Both P1 games are built (M3).** Each game is dealt from a number in the URL (`?game=1234`), so sending someone the link challenges them with the same names. A data rebuild can change what a number deals. Best scores are kept in the browser's `localStorage`, with confetti when one is beaten.
+
+- **Guess the Decade (P1):** shown a set of five names from one year, guess the decade. Score by distance: 100 points for the right decade, then 60, 30, 10 and 0. A game is five rounds from five different decades. Each round has three names that point strongly to the year and two vaguer ones (§6.3), and the answer shows all five on a chart.
+- **Higher or Lower (P1):** was *Name A* or *Name B* more popular in year Y? Keep going until a wrong answer. Both names come from that year's top 100, and the gap narrows from at least 4× to about 1.15–1.5×.
 - **Name Roulette (P2):** a random name with optional filters (era, sex, rarity band, starting letter). Useful for parents and writers.
 - **Shareable result cards (P2):** pre-rendered or client-generated PNG/OG images, e.g. "My name peaked in 1987."
 
@@ -210,9 +212,9 @@ Steps:
 | `years/{year}-{F,M}.json` | Every name for one year and sex in rank order, as `[name, count]`, plus the previous rank for the top 1,000 | median 27 KB, max 85 KB | Expanding a year list |
 | `stories.json` | The Discover page's lists, small charts, and letter and variety shares by year | 13 KB | Discover page (built into its HTML) |
 | `letters/{first,last}-{letter}.json` | The 8 most common names with that letter, plus totals, by sex and year (52 files) | max 12 KB | Picking a letter on the Discover page |
-| `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
+| `games/decade.json` | 24 clue names per year and sex for Guess the Decade | 13 KB | Starting that game |
 
-`games/` is planned for M3.
+Higher or Lower uses the `years/{year}.json` files, so it needs no data of its own.
 
 **Series encoding:** `{"Mary": {"F": {"y0": 1880, "c": [7065, ...], "r": [1, ...]}, "M": {...}}}`. `c` holds counts and `r` official ranks, densely from `y0` to the series' last year, with 0/0 for years below the threshold. A name in a family also has `"fam"`, the name that leads it. Names with at least 1,000 births also have `"trend"`, a label and the year it hinges on (`["fad", 1972]`), and usually `"sim"`, up to 8 names with similar histories. Ranks are stored because the client can't recompute them without every name. Per-million values are derived on the client from the `meta.json` totals.
 
@@ -230,6 +232,8 @@ Steps:
 - *Switched sides:* "flipped" names by births in the smaller of their two eras, which favors names really used both ways.
 - *Unisex:* 40–60% female in the latest year, with at least 1,000 births, most even first.
 - *Gone:* "gone" names that peaked by 1920, highest peak first.
+
+**Decade clues** (`src/babynames/games.py`): for each year, the top 100 names per sex are scored by how much of their all-time popularity falls within 7 years of it. The 12 highest are "strong" clues (Linda in 1950), and 12 more are spread over the rest. Only one spelling per family is used.
 
 ### 6.4 Frontend
 - **Framework (decided):** **SvelteKit 3** (Svelte 5) with `adapter-static`, Vite, and TypeScript, on Node 24 LTS (pinned in `.nvmrc`). The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.
@@ -312,7 +316,7 @@ Requirements in both phases:
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
 | **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
 | **M2: Discover + families** ✅ | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
-| **M3: Play & polish** | Games, share cards, service worker, bar-chart race | P1 complete |
+| **M3: Play & polish** | Games ✅, share cards, service worker, bar-chart race | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
 
 ---

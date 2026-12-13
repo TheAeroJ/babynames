@@ -135,4 +135,11 @@ export type LetterNames = Record<
 	}
 >;
 
+/** data/games/decade.json: by year, names whose popularity was most concentrated around it. */
+export type DecadeClues = {
+	years: [number, number];
+	/** The first `strong` names in each list are the best clues; the rest are vaguer. */
+	strong: number;
+} & Record<Sex, string[][]>;
+
 export type Metric = 'count' | 'perMillion' | 'rank';

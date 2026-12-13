@@ -62,6 +62,7 @@
 		By {last} there were <strong class="num">{formatCount(distinct(last - first))}</strong>.
 	</p>
 	<p class="more"><a href={resolve('/discover')}>Discover more stories in the names →</a></p>
+	<p class="more"><a href={resolve('/play')}>Or test yourself with a game →</a></p>
 </section>
 
 <section>

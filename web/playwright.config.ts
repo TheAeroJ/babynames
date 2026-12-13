@@ -9,7 +9,9 @@ export default defineConfig({
 	testDir: 'e2e',
 	fullyParallel: true,
 	reporter: 'list',
-	use: { baseURL: external ?? 'http://localhost:4173' },
+	// Requests made by a service worker can't be intercepted with page.route(), which some tests
+	// rely on, so it's off except in offline.test.ts.
+	use: { baseURL: external ?? 'http://localhost:4173', serviceWorkers: 'block' },
 	projects: [
 		{ name: 'desktop', use: { ...devices['Desktop Chrome'] } },
 		{ name: 'mobile', use: { ...devices['Pixel 7'] } },
@@ -18,5 +20,9 @@ export default defineConfig({
 	],
 	webServer: external
 		? undefined
-		: { command: 'npm run preview -- --port 4173 --strictPort', port: 4173, reuseExistingServer: true }
+		: {
+				command: 'npm run preview -- --port 4173 --strictPort',
+				port: 4173,
+				reuseExistingServer: true
+			}
 });

@@ -65,6 +65,8 @@ To set the port permanently on one machine, run `cp .env.example .env` and edit 
 Then point a Pangolin resource at that port. To run the end-to-end tests against the container:
 `cd web && E2E_BASE_URL=http://localhost:8080 npm run test:e2e`.
 
+Over HTTPS, as through Pangolin, the site also works offline: a service worker saves the main pages and everything a visitor opens. Browsers don't allow that on a plain `http://` address, except `localhost`.
+
 ## Adding a new year of data (manual)
 
 1. Download the national data from SSA and copy **all** of its `yobYYYY.txt` files into `names/`, replacing the old ones (SSA revises earlier years in each release). Replace `NationalReadMe.pdf` too. SSA blocks command-line downloads, so use a browser.

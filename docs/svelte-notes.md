@@ -127,3 +127,7 @@ SvelteKit 3 uses Node's *subpath imports* (see `"imports"` in `package.json`) in
 
 ### 16. Configuration
 In SvelteKit 3, the configuration lives in `vite.config.ts`, inside the `sveltekit({...})` plugin call. There's no `svelte.config.js`. The adapter, the base path and the compiler options all go there.
+
+### 17. Service workers: `src/service-worker`
+A script the browser runs beside the site, which can answer requests from saved copies. SvelteKit builds and registers it automatically. `$app/manifest` lists the files to save and `$app/env` gives the build's `version`. It has its own `tsconfig.json` because it runs without a page: there's no `document` or `window`.
+→ `src/service-worker/index.ts`. It only runs in a production build, so to try it use `npm run build && npm run preview`, then pick "Offline" in the browser's network tools.

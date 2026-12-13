@@ -18,7 +18,9 @@ export default defineConfig({
 			// real HTML files; everything else (name and compare pages) is rendered in the
 			// browser from the 200.html fallback page.
 			adapter: adapter({ fallback: '200.html' }),
-			paths: { base }
+			// Absolute links to scripts and styles, because the service worker uses one saved page for
+			// many addresses, and "./_app/..." would mean something different at each of them.
+			paths: { base, relative: false }
 		})
 	],
 	test: {

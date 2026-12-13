@@ -248,7 +248,11 @@ Higher or Lower uses the `years/{year}.json` files, so it needs no data of its o
 - **Charts (changed in M1):** a hand-written SVG line chart component (`LineChart.svelte`) instead of uPlot. With at most 146 points × 6 series, SVG is fast enough. It costs no extra bundle size, gives full control over accessibility (keyboard "slider" over the years, table view, direct labels), and is good Svelte practice.
 - **State:** the URL is the source of truth for view state. `localStorage` holds only conveniences (theme, recent searches, game best scores).
 - **Search:** in-memory prefix matching over the sorted name list, plus a small fuzzy fallback (edit distance ≤ 1) for typos. This needs no library.
-- **Caching:** a service worker caches data shards (stale-while-revalidate) for instant repeat visits and basic offline use. This is P1.
+- **Offline (built in M3, `src/service-worker/index.ts`):** a service worker saves the app, the main pages and their data on the first visit (about 250 KB), and every name and year opened after that (the latest 400 data files).
+  - Build files and data are served from the saved copy first, since their URLs change whenever their content does. The plan was stale-while-revalidate, but with versioned URLs there's nothing to revalidate.
+  - Pages and `meta.json` come from the network first, so an update shows on the next visit. The saved copy is used if the network fails, the answer is a 404 or 5xx (the proxy saying the site is down), or 4 seconds pass.
+  - Redirected responses are never saved, so a sign-in page in front of the site can't end up in the cache.
+  - Browsers only allow this over HTTPS or on localhost. On a plain `http://` homelab address the site works without it.
 - **Styling:** plain CSS with custom properties as design tokens, and no CSS framework. One accent color per sex series, plus colorblind-safe palettes for compare.
 
 ### 6.5 Hosting
@@ -317,7 +321,7 @@ Requirements in both phases:
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
 | **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
 | **M2: Discover + families** ✅ | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
-| **M3: Play & polish** | Games ✅, bar-chart race ✅, share cards, service worker | P1 complete |
+| **M3: Play & polish** | Games ✅, bar-chart race ✅, offline support ✅, share cards | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
 
 ---

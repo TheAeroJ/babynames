@@ -9,6 +9,7 @@ A fast, lightweight web app for exploring 146 years (1880–2025) of U.S. baby-n
 | `names/` | Source data: one `yobYYYY.txt` per year (`name,sex,count`), from SSA |
 | `src/babynames/` | Python data pipeline: validates `names/` and generates the app's JSON |
 | `data/name_families_gold.toml` | Hand-labeled spelling-variant families, used to test name grouping |
+| `data/record_quirks.toml` | Placeholders and cut-off names to keep out of the risers, fallers and new-name lists |
 | `web/` | SvelteKit frontend |
 | `deploy/Caddyfile`, `Dockerfile`, `compose.yaml` | Homelab deployment (Caddy in Docker, behind Pangolin) |
 | `tests/` | Pipeline tests (`uv run pytest`) |
@@ -59,4 +60,5 @@ Then point a Pangolin resource at that port. To run the end-to-end tests against
 2. Update `SOURCE_VINTAGE` in `src/babynames/build.py` to the "as of" date in `NationalReadMe.pdf`.
 3. Run `uv run babynames build`. It fails loudly if the new file's format differs.
 4. Run `uv run pytest`. Update the totals hard-coded in `tests/test_full_dataset.py` after confirming the new numbers.
-5. Redeploy with `docker compose up -d --build`.
+5. Look at the new year's "On the move" lists. If anything there isn't a real name, add it to `data/record_quirks.toml`.
+6. Redeploy with `docker compose up -d --build`.

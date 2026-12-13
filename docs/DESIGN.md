@@ -47,6 +47,7 @@ The last row is a good example of the kind of story the app should tell: name di
 2. **Names below the 5-per-year threshold are missing.** Rare names have gaps, and every total is a lower bound.
 3. **Spelling variants are separate names.** Aiden, Aidan, and Ayden are three different names in the data. The data doesn't group them, so the app groups them into **name families** itself, using an algorithm plus manual overrides (§5.8).
 4. **The data says nothing about ethnicity, region, or meaning.** The app should not invent these. Name meanings and origins would require a separate licensed source and are out of scope for v1.
+5. **Some entries aren't real names.** There are placeholders such as "Infant" and "Unknown", and in 1989 only, some names are cut off at eight letters ("Christop", 1,082 births). Counts are never altered, but these are kept out of the year-over-year lists (§6.3).
 
 ---
 
@@ -221,7 +222,7 @@ Steps:
 
 **Shard lookup:** names are grouped by their first two letters. A group over 200 KB uncompressed is split by the next letter, repeatedly; for example `mar` → `mary`. The client lowercases the name and uses the **longest key in `meta.shards` that is a prefix of it**.
 
-**Movers:** risers and fallers are names listed in both years and ranked in the top 1,000 in at least one. They are ordered by a two-proportion z-score: the change in the name's share of births divided by the variation expected from chance. Rows are `[name, count, previous count]`, and the page shows births per million. An earlier version used the ratio of ranks, which filled the lists with rare names, because ranks sit close together at the bottom. Raw births would have the opposite problem and favor names that are simply common. Debuts are names appearing for the first time for that sex.
+**Movers:** risers and fallers are names listed in both years and ranked in the top 1,000 in at least one. They are ordered by a two-proportion z-score: the change in the name's share of births divided by the variation expected from chance. Rows are `[name, count, previous count]`, and the page shows births per million. An earlier version used the ratio of ranks, which filled the lists with rare names, because ranks sit close together at the bottom. Raw births would have the opposite problem and favor names that are simply common. Debuts are names appearing for the first time for that sex. Placeholders ("Infant", "Unnamed") and names cut off at eight letters in the 1989 file ("Christop") are left out of all three lists; see `data/record_quirks.toml`.
 
 ### 6.4 Frontend
 - **Framework (decided):** **SvelteKit 3** (Svelte 5) with `adapter-static`, Vite, and TypeScript, on Node 24 LTS (pinned in `.nvmrc`). The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.

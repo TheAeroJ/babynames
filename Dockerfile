@@ -13,6 +13,7 @@ COPY pyproject.toml uv.lock .python-version README.md ./
 COPY src ./src
 RUN uv sync --frozen --no-dev
 COPY names ./names
+COPY data ./data
 RUN uv run --frozen --no-dev babynames build --out /out/data
 
 FROM node:24-slim AS web

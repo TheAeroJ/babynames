@@ -4,6 +4,7 @@ import pytest
 
 from babynames.build import build, build_series, change_score, plan_shards, shard_for
 from babynames.ingest import read_all
+from babynames.quirks import Quirks
 
 YEARS = {
     2000: "Ann,F,30\nCleo,F,20\nZoe,F,10\nAl,M,9\nAnn,M,5",
@@ -60,6 +61,19 @@ def test_build_writes_expected_files(years, tmp_path):
     y2002 = json.loads((out / "years/2002.json").read_text())
     assert y2002["debuts"]["F"] == [["Nia", 5]]  # Zoe returns but isn't a debut
     assert json.loads((out / "years/2000.json").read_text())["climbers"]["F"] is None
+
+
+def test_quirks_are_left_out_of_the_year_lists_only(years, tmp_path):
+    out = tmp_path / "out"
+    quirks = Quirks(placeholders=frozenset({"Nia"}), truncated=frozenset({(2000, "F", "Cleo")}))
+    build(years, out, quirks)
+    y2001 = json.loads((out / "years/2001.json").read_text())
+    assert y2001["climbers"]["F"] == []  # compared with 2000, when Cleo was cut off
+    assert y2001["top"]["F"][0] == ["Cleo", 40, 2]  # the rankings still match the source
+    y2002 = json.loads((out / "years/2002.json").read_text())
+    assert [row[0] for row in y2002["climbers"]["F"]] == ["Cleo"]  # 2001 and 2002 are unaffected
+    assert y2002["debuts"]["F"] == []  # Nia
+    assert "Nia" in json.loads((out / "names/ni.json").read_text())
 
 
 def test_change_score_balances_rare_and_common_names():

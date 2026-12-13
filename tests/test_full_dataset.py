@@ -9,9 +9,11 @@ import pytest
 from babynames.build import shard_for
 from babynames.build import build as run_build
 from babynames.ingest import SEXES, read_all
+from babynames.quirks import load_quirks
 
 from .conftest import NAMES_DIR, REPO
 
+QUIRKS = REPO / "data/record_quirks.toml"
 MAX_COMPRESSED_FETCH = 100_000  # docs/DESIGN.md §7
 
 
@@ -23,7 +25,7 @@ def years():
 @pytest.fixture(scope="module")
 def out(years, tmp_path_factory):
     out = tmp_path_factory.mktemp("data")
-    run_build(years, out)
+    run_build(years, out, load_quirks(QUIRKS))
     return out
 
 
@@ -98,6 +100,26 @@ def test_movers_are_real_changes_not_noise(out):
     climbers = [row[0] for row in y1925["climbers"]["M"]]
     assert climbers[0] == "Billy"
     assert "Eddy" not in climbers
+
+
+def test_quirks_match_the_data(years):
+    """Catch typos, and entries that a data refresh has made out of date."""
+    quirks = load_quirks(QUIRKS)
+    counts = {(yd.year, sex): dict(yd.ranked[sex]) for yd in years for sex in SEXES}
+    known = {name for by_name in counts.values() for name in by_name}
+    assert sorted(quirks.placeholders - known) == []
+    for year, sex, name in quirks.truncated:
+        here = counts[year, sex]
+        around = max(counts[y, sex].get(name, 0) for y in (year - 2, year - 1, year + 1, year + 2))
+        assert len(name) == 8 and here[name] >= 8 and here[name] >= 2 * around, name
+        assert any(n.startswith(name) and n != name and c > here[name] for n, c in here.items()), name
+
+
+def test_quirks_stay_out_of_the_movers(out):
+    for year in (1989, 1990, 1991):
+        y = json.loads((out / f"years/{year}.json").read_text())
+        listed = {row[0] for key in ("climbers", "fallers", "debuts") for sex in SEXES for row in y[key][sex]}
+        assert not listed & {"Christop", "Elizabet", "Stephani", "Alexande", "Infant", "Male", "Unnamed"}
 
 
 def test_every_file_fits_the_fetch_budget(out):

@@ -8,6 +8,7 @@ A fast, lightweight web app for exploring 146 years (1880–2025) of U.S. baby-n
 |---|---|
 | `names/` | Source data: one `yobYYYY.txt` per year (`name,sex,count`), from SSA |
 | `src/babynames/` | Python data pipeline: validates `names/` and generates the app's JSON |
+| `data/name_families.toml` | Hand corrections to the spelling-variant families |
 | `data/name_families_gold.toml` | Hand-labeled spelling-variant families, used to test name grouping |
 | `data/record_quirks.toml` | Placeholders and cut-off names to keep out of the risers, fallers and new-name lists |
 | `web/` | SvelteKit frontend |
@@ -21,6 +22,16 @@ Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.15 automatically
 ```sh
 uv run babynames build      # validate names/ and write web/static/data/
 uv run pytest               # run the tests (about 10 s; includes a full round-trip of the data)
+```
+
+### Spelling families
+
+The build groups spellings such as Aiden and Ayden with an algorithm plus the corrections in `data/name_families.toml`. To fix a wrong or missing group, see why it happened, edit that file, and rebuild:
+
+```sh
+uv run babynames families review --name Aiden   # why each name is in or out
+uv run babynames families borderline            # close calls as CSV, most common first
+uv run babynames build                          # lists the families that changed
 ```
 
 ## Web app

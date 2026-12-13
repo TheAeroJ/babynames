@@ -91,6 +91,8 @@ routes/year/[year]/+page.svelte  → /year/1990
 A `load` function runs before its page renders. Whatever it returns becomes the page's `data` prop, typed automatically through `./$types` (`PageLoad`, `PageProps`). Use the `fetch` it provides: it works during prerendering, and SvelteKit can reuse its responses when the page starts up in the browser.
 → `routes/name/[name]/+page.ts`, `routes/year/[year]/+page.ts`
 
+A `load` function can also return a promise without awaiting it. The page renders right away, and an `{#await}` block fills in when the data arrives. The name page does this for its spellings (`routes/name/[name]/+page.ts`, `FamilySection.svelte`).
+
 SvelteKit tracks what a `load` function reads. The compare page's `load` reads `url.searchParams.get('n')`, so changing `?n=` re-runs it, while changing only `?m=` (the metric) doesn't.
 
 ### 13. Page options: `prerender`, `ssr`

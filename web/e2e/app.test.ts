@@ -117,6 +117,31 @@ test('year pages are prerendered and link between years', async ({ page }) => {
 	await expect(page).toHaveURL(/\/year\/1991$/);
 });
 
+test('a name shows its other spellings and can chart them together', async ({ page }) => {
+	await page.goto('/name/Aidan');
+	const spellings = page.getByRole('region', { name: 'Spellings' });
+	await expect(spellings.getByRole('link', { name: /^Aiden / })).toBeVisible();
+	await expect(spellings.getByRole('link', { name: /^Aidan / })).toHaveAttribute('aria-current', 'page');
+
+	const combine = page.getByRole('checkbox', { name: 'Combine all spellings' });
+	await combine.check();
+	await expect(page).toHaveURL(/\?all=1$/);
+	await expect(page.getByText(/Showing \d+ spellings together/)).toBeVisible();
+	await page.reload();
+	await expect(combine).toBeChecked();
+
+	// Another spelling opens on its own, not combined.
+	await spellings.getByRole('link', { name: /^Ayden / }).click();
+	await expect(page).toHaveURL(/\/name\/Ayden$/);
+	await expect(combine).not.toBeChecked();
+});
+
+test('a name without variants has no spellings section', async ({ page }) => {
+	await page.goto('/name/Christop');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Christop');
+	await expect(page.getByRole('checkbox', { name: 'Combine all spellings' })).toHaveCount(0);
+});
+
 test('the biggest risers are real changes, shown as a share of births', async ({ page }) => {
 	await page.goto('/year/1925');
 	const male = page.locator('section', { has: page.getByRole('heading', { name: 'Biggest risers' }) }).nth(1);

@@ -19,6 +19,8 @@ export interface Meta {
 	distinct: Record<Sex, number[]>;
 	/** Shard keys; see shardFor() in names.ts. */
 	shards: string[];
+	/** The same, for families/*.json. */
+	familyShards: string[];
 	/** First letters that have a search/{letter}.json file. */
 	letters: string[];
 }
@@ -31,7 +33,18 @@ export interface Series {
 }
 
 /** A name's series for each sex it has been given to. */
-export type NameData = Partial<Record<Sex, Series>>;
+export type NameData = Partial<Record<Sex, Series>> & {
+	/** The most common spelling in this name's family, if it has one. */
+	fam?: string;
+};
+
+/**
+ * Spellings grouped as one name (families/*.json), most common first. The series add all the
+ * spellings together; their ranks are where that total would place among single spellings.
+ */
+export interface Family extends Partial<Record<Sex, Series>> {
+	members: SearchRow[];
+}
 
 /** search/*.json rows: [name, total female births, total male births]. */
 export type SearchRow = [name: string, f: number, m: number];

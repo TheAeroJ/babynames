@@ -6,6 +6,7 @@ Output layout (see docs/DESIGN.md §6.3), all paths relative to the output direc
     search/top.json         the most popular names, for instant type-ahead
     search/{a..z}.json      every name, one file per first letter
     names/{prefix}.json     full year-by-year series for names starting with prefix
+    families/{prefix}.json  spelling-variant families, sharded like names/
     years/{year}.json       top 100, climbers, fallers and debuts for one year
     years/{year}-{sex}.json every name listed for that year and sex, in rank order
 
@@ -17,11 +18,13 @@ A name shard looks like::
 
 ``c`` and ``r`` hold the count and the official rank for each year from ``y0`` through
 the series' last year. A 0 in both means the name was below the 5-per-year floor that year.
+A name in a family also has ``"fam"``: the family's leading name, which is its key in families/.
 
 To find a name's shard, the client lowercases the name and picks the longest key in
 ``meta.shards`` that is a prefix of it (see ``shard_for``).
 """
 
+import bisect
 import hashlib
 import json
 import math
@@ -30,6 +33,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .families import Overrides, describe_changes, group, name_stats
 from .ingest import SEXES, YearData
 from .quirks import Quirks
 
@@ -200,26 +204,65 @@ def _year_names(yd: YearData, prev: YearData | None, sex: str) -> list[list]:
     ]
 
 
+def _family_entry(members: list[str], series: dict[str, dict[str, Series]], years: list[YearData]) -> dict:
+    """A family's members with their totals, and its combined history for each sex.
+
+    The combined rank is the place the summed count would take on that year's real list.
+    """
+    entry: dict = {
+        "members": [[n, *(series[n][sex].total if sex in series[n] else 0 for sex in SEXES)] for n in members]
+    }
+    for sex in SEXES:
+        parts = [series[n][sex] for n in members if sex in series[n]]
+        if not parts:
+            continue
+        y0 = min(s.y0 for s in parts)
+        counts = [0] * (max(s.y0 + len(s.counts) for s in parts) - y0)
+        for s in parts:
+            for i, count in enumerate(s.counts, s.y0 - y0):
+                counts[i] += count
+        ranks = [
+            # Counts are listed highest first, so search on their negatives.
+            bisect.bisect_left(years[y0 - years[0].year + i].ranked[sex], -c, key=lambda row: -row[1]) + 1 if c else 0
+            for i, c in enumerate(counts)
+        ]
+        entry[sex] = {"y0": y0, "c": counts, "r": ranks}
+    return entry
+
+
 @dataclass(slots=True)
 class BuildReport:
     files: int
     shards: int
     largest_shard: tuple[str, int]
     version: str
+    families: int
+    family_changes: list[str]  # compared with the build this one replaced
 
 
-def build(years: list[YearData], out_dir: Path, quirks: Quirks = Quirks()) -> BuildReport:
+def build(
+    years: list[YearData], out_dir: Path, quirks: Quirks = Quirks(), overrides: Overrides = Overrides()
+) -> BuildReport:
+    old_families = _read_families(out_dir)
     _prepare_out_dir(out_dir)
     series = build_series(years)
     outputs: dict[str, str] = {}  # relative path -> JSON text
 
+    # --- families ---
+    births = [sum(yd.total(sex) for sex in SEXES) for yd in years]
+    families = group(name_stats(series, births, years[0].year), overrides)
+    leader_of = {name: leader for leader, members in families.items() for name in members}
+    family_entries = {leader: _dumps(_family_entry(members, series, years)) for leader, members in families.items()}
+    family_plan = _write_shards("families", family_entries, outputs)
+
     # --- name shards ---
-    entries = {name: _dumps({sex: s.to_json() for sex, s in by_sex.items()}) for name, by_sex in series.items()}
-    by_lower = {name.lower(): name for name in series}
-    plan = plan_shards({lower: len(entries[name]) + len(name) + 4 for lower, name in by_lower.items()})
-    for key, lowers in plan.items():
-        body = ",".join(f'"{by_lower[n]}":{entries[by_lower[n]]}' for n in lowers)
-        outputs[f"names/{key}.json"] = "{" + body + "}"
+    entries = {}
+    for name, by_sex in series.items():
+        entry: dict = {sex: s.to_json() for sex, s in by_sex.items()}
+        if name in leader_of:
+            entry["fam"] = leader_of[name]
+        entries[name] = _dumps(entry)
+    plan = _write_shards("names", entries, outputs)
 
     # --- search ---
     totals = {
@@ -260,6 +303,7 @@ def build(years: list[YearData], out_dir: Path, quirks: Quirks = Quirks()) -> Bu
             "totals": {sex: [yd.total(sex) for yd in years] for sex in SEXES},
             "distinct": {sex: [len(yd.ranked[sex]) for yd in years] for sex in SEXES},
             "shards": sorted(plan),
+            "familyShards": sorted(family_plan),
             "letters": sorted(by_letter),
         }
     )
@@ -270,7 +314,27 @@ def build(years: list[YearData], out_dir: Path, quirks: Quirks = Quirks()) -> Bu
         path.write_text(text, encoding="ascii")
 
     largest = max((k for k in outputs if k.startswith("names/")), key=lambda k: len(outputs[k]))
-    return BuildReport(len(outputs), len(plan), (largest, len(outputs[largest])), version)
+    changes = describe_changes(old_families, families) if old_families else []
+    return BuildReport(len(outputs), len(plan), (largest, len(outputs[largest])), version, len(families), changes)
+
+
+def _write_shards(folder: str, entries: dict[str, str], outputs: dict[str, str]) -> dict[str, list[str]]:
+    """Add ``{folder}/{prefix}.json`` files holding ``entries`` (name -> JSON text) to ``outputs``."""
+    by_lower = {name.lower(): name for name in entries}
+    plan = plan_shards({lower: len(entries[name]) + len(name) + 4 for lower, name in by_lower.items()})
+    for key, lowers in plan.items():
+        body = ",".join(f'"{by_lower[n]}":{entries[by_lower[n]]}' for n in lowers)
+        outputs[f"{folder}/{key}.json"] = "{" + body + "}"
+    return plan
+
+
+def _read_families(out_dir: Path) -> dict[str, list[str]]:
+    """The families in an earlier build, if there is one."""
+    families = {}
+    for path in sorted((out_dir / "families").glob("*.json")):
+        for leader, entry in json.loads(path.read_text()).items():
+            families[leader] = [row[0] for row in entry["members"]]
+    return families
 
 
 def _prepare_out_dir(out_dir: Path) -> None:

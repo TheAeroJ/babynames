@@ -1,9 +1,10 @@
 <script lang="ts">
+	import FamilySection from '#lib/components/FamilySection.svelte';
 	import NameChart from '#lib/components/NameChart.svelte';
 	import SearchBox from '#lib/components/SearchBox.svelte';
 	import { formatCount, formatPercent, formatRank } from '#lib/format.ts';
 	import { femaleShare, sexStats, totalBirths, typicalBirthYear, dominantSex } from '#lib/names.ts';
-	import { SEX_LABEL, SEXES } from '#lib/types.ts';
+	import { SEX_LABEL, SEXES, type Family, type Series, type Sex } from '#lib/types.ts';
 	import { metricFrom, updateQuery } from '#lib/url.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -18,17 +19,17 @@
 	// Everything below is derived from `data`, so navigating from one name to another (which
 	// gives this same component new data) updates the whole page.
 	let found = $derived(data.data);
-	let lines = $derived(
-		found
-			? SEXES.filter((sex) => found[sex]).map((sex) => ({
-					key: sex,
-					label: SEX_LABEL[sex],
-					color: `var(--sex-${sex})`,
-					sex,
-					series: found[sex]!
-				}))
-			: []
-	);
+	const toLines = (source: Partial<Record<Sex, Series>>) =>
+		SEXES.filter((sex) => source[sex]).map((sex) => ({
+			key: sex,
+			label: SEX_LABEL[sex],
+			color: `var(--sex-${sex})`,
+			sex,
+			series: source[sex]!
+		}));
+	let lines = $derived(found ? toLines(found) : []);
+	// ?all=1 charts every spelling in the family together.
+	let combined = $derived(data.family !== null && page.url.searchParams.get('all') === '1');
 	let stats = $derived(lines.map((l) => ({ sex: l.sex, ...sexStats(l.series, data.meta) })));
 	let main = $derived(found ? stats.find((s) => s.sex === dominantSex(found))! : null);
 	let share = $derived(found ? femaleShare(found) : 0);
@@ -50,6 +51,13 @@
 <svelte:head>
 	<title>{data.name} · Baby Names Explorer</title>
 </svelte:head>
+
+{#snippet combinedNote(family: Family)}
+	<p class="muted note">
+		Showing {family.members.length} spellings together, as if they were one name.
+		{#if metric === 'rank'}The rank is where that total would place among single spellings.{/if}
+	</p>
+{/snippet}
 
 {#if found && main}
 	<header class="hero">
@@ -94,12 +102,38 @@
 		<h2 id="chart-heading" class="visually-hidden">Popularity over time</h2>
 		<!-- SVELTE: a "function binding" (getter, setter) lets the chart read the metric from the
 		     URL and write changes back to the URL, instead of to a local variable. -->
-		<NameChart
-			{lines}
-			meta={data.meta}
-			bind:metric={() => metric, (m) => updateQuery(page.url, { m: m === 'perMillion' ? null : m })}
-		/>
+		{#snippet chart(source: Partial<Record<Sex, Series>>)}
+			<NameChart
+				lines={toLines(source)}
+				meta={data.meta}
+				bind:metric={() => metric, (m) => updateQuery(page.url, { m: m === 'perMillion' ? null : m })}
+			/>
+		{/snippet}
+		{#if data.family}
+			<label class="combine">
+				<input
+					type="checkbox"
+					bind:checked={() => combined, (on) => updateQuery(page.url, { all: on ? '1' : null })}
+				/>
+				Combine all spellings
+			</label>
+		{/if}
+		{#if combined}
+			{#await data.family then family}
+				{@render chart(family ?? found)}
+				{#if family}{@render combinedNote(family)}{/if}
+			{:catch}
+				{@render chart(found)}
+				<p class="muted note">The other spellings didn't load, so this shows {data.name} alone.</p>
+			{/await}
+		{:else}
+			{@render chart(found)}
+		{/if}
 	</section>
+
+	{#if data.family}
+		<FamilySection name={data.name} family={data.family} />
+	{/if}
 
 	<section class="details">
 		<h2>By sex</h2>
@@ -199,6 +233,22 @@
 	}
 	.tile .note {
 		font-size: 0.85rem;
+	}
+	.combine {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+		cursor: pointer;
+	}
+	.combine input {
+		width: 1.1rem;
+		height: 1.1rem;
+		accent-color: var(--accent);
+	}
+	.note {
+		margin: 0.75rem 0 0;
+		font-size: 0.875rem;
 	}
 	.details {
 		margin-top: 2rem;

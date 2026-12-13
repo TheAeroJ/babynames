@@ -16,6 +16,7 @@ const meta: Meta = {
 	version: 'test',
 	source: '',
 	vintage: '',
+	familyShards: [],
 	years: [2000, 2003],
 	totals: { F: [1000, 2000, 2000, 4000], M: [1000, 1000, 1000, 1000] },
 	distinct: { F: [1, 1, 1, 1], M: [1, 1, 1, 1] },

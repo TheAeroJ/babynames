@@ -128,6 +128,22 @@ def test_trends_and_similar_names(out):
         assert "trend" not in names[name] and "sim" not in names[name]
 
 
+def test_discover_stories(out):
+    stories = json.loads((out / "stories.json").read_text())
+    listed = {key: [row["name"] for row in stories[key]] for key in ("fads", "comebacks", "unisex", "gone")}
+    listed["flipped"] = [row["name"] for row in stories["flipped"]["names"]]
+    assert all(len(set(names)) == 10 for names in listed.values()), listed
+    assert {"Dewey", "Shirley"} <= set(listed["fads"])
+    assert {"Emma", "Hazel"} <= set(listed["comebacks"])
+    assert {"Leslie", "Taylor"} <= set(listed["flipped"])
+    assert all(800 <= 2000 * f / (f + m) <= 1200 for row in stories["unisex"] for f, m in [row["latest"]])
+
+    # The shift docs/DESIGN.md §2.2 describes: the top 10 boys' names went from 44% of boys to 8%.
+    assert stories["variety"]["top10"]["M"][0] == 442 and stories["variety"]["top10"]["M"][-1] == 80
+    boys_n = stories["letters"]["last"]["M"]["n"]
+    assert boys_n.index(max(boys_n)) + 1880 == 2011 and max(boys_n) > 350
+
+
 def test_known_values(out):
     y1880 = json.loads((out / "years/1880.json").read_text())
     assert y1880["top"]["F"][0] == ["Mary", 7065, None]

@@ -30,6 +30,18 @@ export function updateQuery(url: UrlLike, changes: Record<string, string | null>
 	});
 }
 
+/** A letter on the Discover page, and whether names start ("first") or end ("last") with it. */
+export interface LetterChoice {
+	end: 'first' | 'last';
+	letter: string;
+}
+
+/** Parse ?letter=last-n, or null if it isn't valid. */
+export function parseLetter(value: string | null): LetterChoice | null {
+	const m = /^(first|last)-([a-z])$/.exec(value ?? '');
+	return m && { end: m[1] as LetterChoice['end'], letter: m[2] };
+}
+
 export const MAX_COMPARE = 6;
 
 /** One line on the compare chart. `slot` (0-5) picks its color and stays fixed while it's shown. */

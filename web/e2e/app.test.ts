@@ -238,3 +238,35 @@ test('charts and year pages explain incomplete early records and gaps', async ({
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('1950');
 	await expect(note).toHaveCount(0);
 });
+
+test('the discover page tells its stories and links to names', async ({ page }) => {
+	const response = await page.goto('/discover');
+	expect(await response!.text()).toContain('Names that switched sides'); // prerendered
+	await expect(page.getByRole('region')).toHaveCount(7);
+
+	const fads = page.getByRole('region', { name: 'Here today, gone tomorrow' });
+	await expect(fads.getByRole('listitem')).toHaveCount(10);
+	await fads.getByRole('link', { name: /on one chart/ }).click();
+	await expect(page).toHaveURL(/\/compare\?n=Dewey-M-0,/);
+	await expect(page.locator('.legend li')).toHaveCount(6);
+	await page.goBack();
+	await fads.getByRole('link', { name: 'Shirley' }).click();
+	await expect(page).toHaveURL(/\/name\/Shirley$/);
+});
+
+test('the letter chart follows the chosen letter and keeps it in the URL', async ({ page }) => {
+	await page.goto('/discover');
+	const letters = page.getByRole('region', { name: 'Every generation has its letters' });
+	await expect(letters.getByText(/36\.4% of boys in 2011/)).toBeVisible();
+	// Retried, because a choice made before the page has started up has no effect.
+	await expect(async () => {
+		await letters.getByLabel('Letter', { exact: true }).selectOption('a');
+		await expect(page).toHaveURL(/\?letter=last-a$/, { timeout: 500 });
+	}).toPass();
+	await expect(letters.getByText(/% of girls in/)).not.toContainText('36.4% of boys in 2011');
+	await letters.getByLabel('Names that').selectOption('first');
+	await expect(page).toHaveURL(/\?letter=first-a$/);
+	await page.reload();
+	await expect(letters.getByLabel('Names that')).toHaveValue('first');
+	await expect(letters.getByLabel('Letter', { exact: true })).toHaveValue('a');
+});

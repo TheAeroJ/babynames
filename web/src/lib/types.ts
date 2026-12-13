@@ -89,4 +89,38 @@ export interface YearSummary {
 	debuts: Record<Sex, DebutRow[] | null>;
 }
 
+/**
+ * A name in a Discover story. F and M are small popularity curves on one scale, from 0 to 100
+ * (the name's highest point), with one value for every `sparkYears` years.
+ */
+export type StoryRow = { name: string } & Partial<Record<Sex, number[]>>;
+/** What `year` means depends on the story: the peak, the low point, the switch or the last listing. */
+export type DatedStoryRow = StoryRow & { year: number };
+
+/** data/stories.json (see src/babynames/stories.py). Lists by year start at years[0]. */
+export interface Stories {
+	years: [number, number];
+	sparkYears: number;
+	variety: {
+		/** Babies per 1,000 given one of the 10 (or 100) most common names. */
+		top10: Record<Sex, number[]>;
+		top100: Record<Sex, number[]>;
+		/** How many names it takes to cover half of all babies. */
+		half: Record<Sex, number[]>;
+	};
+	letters: {
+		/** Babies per 1,000 whose name starts (or ends) with each letter, a to z. */
+		first: Record<Sex, Record<string, number[]>>;
+		last: Record<Sex, Record<string, number[]>>;
+		/** Average number of letters in a baby's name. */
+		length: Record<Sex, number[]>;
+	};
+	fads: DatedStoryRow[];
+	comebacks: DatedStoryRow[];
+	flipped: { toFemale: number; toMale: number; names: (DatedStoryRow & { now: Sex })[] };
+	/** `latest` is the number of girls and boys in the latest year. */
+	unisex: (StoryRow & { latest: [number, number] })[];
+	gone: DatedStoryRow[];
+}
+
 export type Metric = 'count' | 'perMillion' | 'rank';

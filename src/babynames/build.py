@@ -8,6 +8,7 @@ Output layout (see docs/DESIGN.md §6.3), all paths relative to the output direc
     names/{prefix}.json     full year-by-year series for names starting with prefix
     families/{prefix}.json  spelling-variant families, sharded like names/
     years/{year}.json       top 100, climbers, fallers and debuts for one year
+    stories.json            the stories on the Discover page (see stories.py)
     years/{year}-{sex}.json every name listed for that year and sex, in rank order
 
 Search rows are ``[name, female_total, male_total]``, sorted alphabetically.
@@ -40,6 +41,7 @@ from pathlib import Path
 from .families import Overrides, describe_changes, group, name_stats
 from .ingest import SEXES, YearData
 from .quirks import Quirks
+from .stories import build_stories
 from .trends import MIN_TREND_BIRTHS, describe, popularity, shape, similar_names
 
 SCHEMA_VERSION = 1
@@ -264,14 +266,15 @@ def build(
     first_year = years[0].year
     year_totals = {sex: [yd.total(sex) for yd in years] for sex in SEXES}
     not_names = quirks.placeholders | {name for _, _, name in quirks.truncated}
-    trends, shapes = {}, {}
+    trends, shapes, curves = {}, {}, {}
     for name, by_sex in series.items():
         if name in not_names or sum(s.total for s in by_sex.values()) < MIN_TREND_BIRTHS:
             continue
-        curve = popularity(by_sex, year_totals, first_year)
+        curve = curves[name] = popularity(by_sex, year_totals, first_year)
         trends[name] = describe(by_sex, curve, first_year)
         shapes[name] = shape(by_sex, curve)
     similar = similar_names(shapes, leader_of)
+    outputs["stories.json"] = _dumps(build_stories(years, series, curves, trends, leader_of))
 
     # --- name shards ---
     entries = {}

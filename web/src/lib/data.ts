@@ -11,7 +11,7 @@
 import { asset } from '$app/paths';
 import type { AssetPath } from '$app/types';
 import { shardFor } from './names';
-import type { Family, Meta, NameData, SearchRow, Sex, YearNameRow, YearSummary } from './types';
+import type { Family, Meta, NameData, SearchRow, Sex, Stories, YearNameRow, YearSummary } from './types';
 
 type Fetch = typeof fetch;
 
@@ -80,6 +80,12 @@ export async function loadYear(fetch: Fetch, year: number): Promise<YearSummary>
 export async function loadYearNames(fetch: Fetch, year: number, sex: Sex): Promise<YearNameRow[]> {
 	const meta = await loadMeta(fetch);
 	return fetchJson<YearNameRow[]>(fetch, dataUrl(`years/${year}-${sex}.json`, meta.version));
+}
+
+/** Everything on the Discover page. */
+export async function loadStories(fetch: Fetch): Promise<Stories> {
+	const meta = await loadMeta(fetch);
+	return getJson<Stories>(fetch, 'stories.json', meta.version);
 }
 
 /** Every name starting with `letter`, alphabetically. */

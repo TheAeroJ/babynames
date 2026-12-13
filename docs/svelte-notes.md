@@ -104,6 +104,8 @@ These are exported from `+layout.ts` or `+page.ts`:
 - `prerender = true` (set in `routes/+layout.ts`) renders pages to HTML at build time. The 146 year pages are found by following links.
 - Name and compare pages set `prerender = false` and `ssr = false`, so they're rendered in the browser from the `200.html` fallback. There are too many possible names to prerender.
 
+A `$derived` can also hold a promise for an `{#await}` block: `LetterStory.svelte` derives one from the chosen letter, so picking another letter loads its file.
+
 A prerendered page can't know the query string at build time, so reading `page.url.searchParams` there is an error. Read it in `onMount`, which only runs in the browser (`LetterStory.svelte`).
 
 ### 14. `$app/*` modules

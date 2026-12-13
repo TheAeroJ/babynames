@@ -143,6 +143,13 @@ def test_discover_stories(out):
     boys_n = stories["letters"]["last"]["M"]["n"]
     assert boys_n.index(max(boys_n)) + 1880 == 2011 and max(boys_n) > 350
 
+    names = json.loads((out / "letters/last-n.json").read_text())["M"]
+    i = 2011 - 1880
+    assert [name for name, _ in names["top"][i][:3]] == ["Mason", "Jayden", "Ethan"]
+    assert names["names"][i] == 4824
+    total = json.loads((out / "meta.json").read_text())["totals"]["M"][i]
+    assert round(1000 * names["total"][i] / total) == boys_n[i]
+
 
 def test_known_values(out):
     y1880 = json.loads((out / "years/1880.json").read_text())

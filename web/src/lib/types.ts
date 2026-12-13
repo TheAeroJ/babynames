@@ -123,4 +123,16 @@ export interface Stories {
 	gone: DatedStoryRow[];
 }
 
+/** data/letters/{first|last}-{letter}.json: the names with that letter, in lists by year. */
+export type LetterNames = Record<
+	Sex,
+	{
+		/** Up to 8 of the most common, as [name, count]. */
+		top: [name: string, count: number][][];
+		/** How many different names have the letter, and how many babies got one of them. */
+		names: number[];
+		total: number[];
+	}
+>;
+
 export type Metric = 'count' | 'perMillion' | 'rank';

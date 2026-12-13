@@ -42,6 +42,12 @@ export function parseLetter(value: string | null): LetterChoice | null {
 	return m && { end: m[1] as LetterChoice['end'], letter: m[2] };
 }
 
+/** Parse ?year=1990, or null if it isn't a year between the first and last. */
+export function parseYear(value: string | null, [first, last]: [number, number]): number | null {
+	const year = /^\d{4}$/.test(value ?? '') ? Number(value) : NaN;
+	return year >= first && year <= last ? year : null;
+}
+
 export const MAX_COMPARE = 6;
 
 /** One line on the compare chart. `slot` (0-5) picks its color and stays fixed while it's shown. */

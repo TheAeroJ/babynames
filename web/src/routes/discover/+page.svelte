@@ -94,9 +94,9 @@
 	<h2 id="letters-heading">Every generation has its letters</h2>
 	<p>
 		Around 2011, more than a third of boys had a name ending in N: Mason, Ethan, Jayden, Aiden. Pick
-		a letter to see when it was in style.
+		a letter to see when it was in style, and which names were behind it.
 	</p>
-	<LetterStory letters={stories.letters} firstYear={first} />
+	<LetterStory letters={stories.letters} years={stories.years} />
 	<p>
 		Names got longer, too. The average girl's name had {at(length.F, first).toFixed(1)} letters in {first}
 		and {at(length.F, longest).toFixed(1)} in {longest}, and is back down to {at(

@@ -242,7 +242,7 @@ test('charts and year pages explain incomplete early records and gaps', async ({
 test('the discover page tells its stories and links to names', async ({ page }) => {
 	const response = await page.goto('/discover');
 	expect(await response!.text()).toContain('Names that switched sides'); // prerendered
-	await expect(page.getByRole('region')).toHaveCount(7);
+	await expect(page.getByRole('heading', { level: 2 })).toHaveCount(7);
 
 	const fads = page.getByRole('region', { name: 'Here today, gone tomorrow' });
 	await expect(fads.getByRole('listitem')).toHaveCount(10);
@@ -288,4 +288,37 @@ test('letters too rare to chart cannot be picked', async ({ page }) => {
 
 	await page.goto('/discover?letter=last-q'); // an old or hand-typed link
 	await expect(letter).toHaveValue('n');
+});
+
+test('the letter chart lists the names behind a letter, for any year', async ({ page }) => {
+	await page.goto('/discover');
+	const letters = page.getByRole('region', { name: 'Every generation has its letters' });
+	const boys = letters.getByRole('region', { name: 'Boys' });
+	const girls = letters.getByRole('region', { name: 'Girls' });
+	await expect(boys.getByRole('heading')).toContainText('Boys in 2011, the peak');
+	await expect(boys.getByRole('link')).toHaveCount(8);
+	await expect(boys.getByRole('link').first()).toHaveText('Mason');
+	await expect(boys.getByText('4,816 other names')).toBeVisible();
+	await expect(girls.getByRole('heading')).toContainText('Girls in 1946, the peak');
+
+	await letters.getByRole('button', { name: 'Next year' }).click();
+	await expect(page).toHaveURL(/year=2012/);
+	await expect(girls.getByRole('heading')).toContainText('Girls in 2012');
+
+	// Picking on the chart: with the mouse or a finger, then with the keyboard.
+	const chart = letters.getByRole('slider');
+	await chart.click({ position: { x: 100, y: 100 } });
+	await expect(page).toHaveURL(/year=(18|19)\d\d/);
+	await chart.focus();
+	await chart.press('Home');
+	await chart.press('Enter');
+	await expect(page).toHaveURL(/year=1880/);
+	await expect(boys.getByRole('link').first()).toHaveText('John');
+
+	await page.reload();
+	await expect(boys.getByRole('heading')).toContainText('Boys in 1880');
+	await letters.getByLabel('The names in').selectOption({ label: 'peak years' });
+	await expect(page).not.toHaveURL(/year=/);
+	await boys.getByRole('link', { name: 'Mason' }).click();
+	await expect(page).toHaveURL(/\/name\/Mason$/);
 });

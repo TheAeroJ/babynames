@@ -32,6 +32,10 @@
 		height?: number;
 		/** Tint the years before `before`, to mark them as less reliable. */
 		shade?: { before: number; label: string };
+		/** A year to mark on the chart. */
+		marked?: number | null;
+		/** Makes years pickable: called on a click or tap, or on Enter or Space. */
+		onpick?: (year: number) => void;
 	}
 	let {
 		series,
@@ -41,7 +45,9 @@
 		format,
 		valueLabel,
 		height = 320,
-		shade
+		shade,
+		marked = null,
+		onpick
 	}: Props = $props();
 
 	// SVELTE: `bind:clientWidth` (below) writes the container's width into this variable, and
@@ -140,10 +146,10 @@
 		return placed;
 	});
 
-	function pointerToIndex(event: PointerEvent) {
+	function pointerToIndex(event: MouseEvent) {
 		const rect = (event.currentTarget as SVGElement).getBoundingClientRect();
 		const i = Math.round(((event.clientX - rect.left - margin.left) / plotW) * (count - 1));
-		hover = Math.min(count - 1, Math.max(0, i));
+		return Math.min(count - 1, Math.max(0, i));
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -151,6 +157,7 @@
 		if (event.key in moves) hover = Math.min(count - 1, Math.max(0, (hover ?? count - 1) + moves[event.key]));
 		else if (event.key === 'Home') hover = 0;
 		else if (event.key === 'End') hover = count - 1;
+		else if (onpick && (event.key === 'Enter' || event.key === ' ')) onpick(x0 + (hover ?? count - 1));
 		else return;
 		event.preventDefault();
 	}
@@ -190,7 +197,9 @@
 			aria-valuemax={x0 + count - 1}
 			aria-valuenow={x0 + (hover ?? count - 1)}
 			aria-valuetext={readout || undefined}
-			onpointermove={pointerToIndex}
+			class:pickable={onpick}
+			onclick={(e) => onpick?.(x0 + pointerToIndex(e))}
+			onpointermove={(e) => (hover = pointerToIndex(e))}
 			onpointerleave={() => (hover = null)}
 			onkeydown={handleKeydown}
 			onfocus={() => (hover ??= count - 1)}
@@ -227,6 +236,11 @@
 			{#each labels as l (l.key)}
 				<text class="label" x={x(l.i) + 10} y={l.y} dy="0.32em">{l.label}</text>
 			{/each}
+
+			{#if marked !== null}
+				{@const mx = x(marked - x0)}
+				<line class="marked" x1={mx} x2={mx} y1={margin.top} y2={margin.top + plotH} />
+			{/if}
 
 			{#if hover !== null}
 				<line class="crosshair" x1={x(hover)} x2={x(hover)} y1={margin.top} y2={margin.top + plotH} />
@@ -347,6 +361,14 @@
 	.crosshair {
 		stroke: var(--ink-2);
 		stroke-width: 1;
+	}
+	.marked {
+		stroke: var(--accent);
+		stroke-width: 2;
+		stroke-dasharray: 4 4;
+	}
+	.pickable {
+		cursor: pointer;
 	}
 	.tooltip {
 		position: absolute;

@@ -11,7 +11,7 @@
 import { asset } from '$app/paths';
 import type { AssetPath } from '$app/types';
 import { shardFor } from './names';
-import type { Family, Meta, NameData, SearchRow, Sex, Stories, YearNameRow, YearSummary } from './types';
+import type { Family, LetterNames, Meta, NameData, SearchRow, Sex, Stories, YearNameRow, YearSummary } from './types';
 
 type Fetch = typeof fetch;
 
@@ -86,6 +86,12 @@ export async function loadYearNames(fetch: Fetch, year: number, sex: Sex): Promi
 export async function loadStories(fetch: Fetch): Promise<Stories> {
 	const meta = await loadMeta(fetch);
 	return getJson<Stories>(fetch, 'stories.json', meta.version);
+}
+
+/** The names behind one letter on the Discover page. */
+export async function loadLetterNames(fetch: Fetch, end: 'first' | 'last', letter: string): Promise<LetterNames> {
+	const meta = await loadMeta(fetch);
+	return getJson<LetterNames>(fetch, `letters/${end}-${letter}.json`, meta.version);
 }
 
 /** Every name starting with `letter`, alphabetically. */

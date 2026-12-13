@@ -9,6 +9,7 @@ NAMES_PER_STORY = 10
 SPARK_YEARS = 3  # years per point in the small charts
 UNISEX_MIN_BIRTHS = 1000  # in the latest year
 UNISEX_RANGE = (0.4, 0.6)  # share of girls
+TOP_PER_LETTER = 8
 LETTERS = "abcdefghijklmnopqrstuvwxyz"
 
 
@@ -151,4 +152,29 @@ def _letters(years: list[YearData]) -> dict:
         for end in shares:
             out[end][sex] = shares[end]
         out["length"][sex] = lengths  # average letters per baby's name
+    return out
+
+
+def letter_names(years: list[YearData]) -> dict[str, dict]:
+    """The names behind each letter's share, as "first-a" ... "last-z" -> sex -> lists by year.
+
+    ``top`` holds the year's most common names with the letter, as ``[name, count]``;
+    ``names`` and ``total`` count all of that year's names with it, and their babies.
+    """
+    out = {
+        f"{end}-{letter}": {sex: {"top": [], "names": [], "total": []} for sex in SEXES}
+        for end in ("first", "last")
+        for letter in LETTERS
+    }
+    for yd in years:
+        for sex in SEXES:
+            found: dict[str, list] = {key: [] for key in out}
+            for name, count in yd.ranked[sex]:  # most common first
+                found[f"first-{name[0].lower()}"].append([name, count])
+                found[f"last-{name[-1]}"].append([name, count])
+            for key, rows in found.items():
+                entry = out[key][sex]
+                entry["top"].append(rows[:TOP_PER_LETTER])
+                entry["names"].append(len(rows))
+                entry["total"].append(sum(count for _, count in rows))
     return out

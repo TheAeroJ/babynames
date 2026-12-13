@@ -115,7 +115,7 @@ The heart of the app.
 - **(P1)** An animated bar-chart race of the top 10 across a chosen range of decades.
 
 ### 5.5 Trends & discoveries: `/discover` (P1)
-**Built in M2** as one prerendered page with seven sections. The letters section greys out letters that never reached 2% of girls or of boys in any year (counted separately for first and last letters). Average name length is part of the same section, and the "extinct" list needs a name's peak to be in 1920 or earlier.
+**Built in M2** as one prerendered page with seven sections. The letters section greys out letters that never reached 2% of girls or of boys in any year (counted separately for first and last letters). Below the chart, a bar per sex splits the letter's babies between its 8 most common names and all the others, in each sex's peak year or any year picked on the chart. The top 8 cover a median of 78% of a letter's babies in its peak year; listing every name isn't practical (girls' names ending in A: 7,973 in 2006). Average name length is part of the same section, and the "extinct" list needs a name's peak to be in 1920 or earlier.
 
 Precomputed "story" cards, each linking into the name, year, or compare view:
 - **Diversity explosion:** the share of births going to the top 10 / top 100 names over time, and distinct names per year.
@@ -209,6 +209,7 @@ Steps:
 | `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
 | `years/{year}-{F,M}.json` | Every name for one year and sex in rank order, as `[name, count]`, plus the previous rank for the top 1,000 | median 27 KB, max 85 KB | Expanding a year list |
 | `stories.json` | The Discover page's lists, small charts, and letter and variety shares by year | 13 KB | Discover page (built into its HTML) |
+| `letters/{first,last}-{letter}.json` | The 8 most common names with that letter, plus totals, by sex and year (52 files) | max 12 KB | Picking a letter on the Discover page |
 | `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
 
 `games/` is planned for M3.

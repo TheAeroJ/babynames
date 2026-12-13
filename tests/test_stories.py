@@ -1,6 +1,6 @@
 from babynames.build import build_series
 from babynames.ingest import read_all
-from babynames.stories import _letters, _sparks, _variety, _width, build_stories
+from babynames.stories import _letters, _sparks, _variety, _width, build_stories, letter_names
 from babynames.trends import Trend
 
 
@@ -16,6 +16,16 @@ def test_letters_count_babies_not_names(write_years):
     assert letters["last"]["F"]["a"] == [250]
     assert letters["last"]["M"]["n"] == [1000]
     assert letters["length"]["F"] == [3.0]
+
+
+def test_letter_names_keep_the_most_common_and_count_the_rest(write_years):
+    nine = "\n".join(f"A{c},F,{20 - i}" for i, c in enumerate("bcdefghij"))
+    years = read(write_years, {2000: nine + "\nBen,M,5", 2001: "Ab,F,7\nBen,M,5"})
+    letter = letter_names(years)["first-a"]["F"]
+    assert len(letter["top"][0]) == 8 and letter["top"][0][0] == ["Ab", 20]
+    assert letter["names"] == [9, 1]
+    assert letter["total"] == [sum(range(12, 21)), 7]
+    assert letter_names(years)["last-n"]["M"]["top"] == [[["Ben", 5]], [["Ben", 5]]]
 
 
 def test_variety_finds_how_many_names_cover_half(write_years):

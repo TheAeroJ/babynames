@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCompare, metricFrom, parseCompare, parseLetter } from './url';
+import { formatCompare, metricFrom, parseCompare, parseLetter, parseYear } from './url';
 
 describe('metricFrom', () => {
 	it('reads a valid metric and falls back otherwise', () => {
@@ -24,7 +24,9 @@ describe('compare URL state', () => {
 	});
 
 	it('drops invalid parts, duplicates, and anything past six', () => {
-		expect(parseCompare('Emma-X,Emma-F,Emma-F,,A-F')).toEqual([{ name: 'Emma', sex: 'F', slot: 0 }]);
+		expect(parseCompare('Emma-X,Emma-F,Emma-F,,A-F')).toEqual([
+			{ name: 'Emma', sex: 'F', slot: 0 }
+		]);
 		const many = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'].map((n) => `${n}-F`).join(',');
 		expect(parseCompare(many)).toHaveLength(6);
 		expect(parseCompare(null)).toEqual([]);
@@ -34,6 +36,13 @@ describe('compare URL state', () => {
 describe('parseLetter', () => {
 	it('reads a valid choice and rejects anything else', () => {
 		expect(parseLetter('last-n')).toEqual({ end: 'last', letter: 'n' });
-		for (const bad of [null, '', 'last-', 'middle-n', 'last-N', 'last-nn']) expect(parseLetter(bad)).toBeNull();
+		for (const bad of [null, '', 'last-', 'middle-n', 'last-N', 'last-nn'])
+			expect(parseLetter(bad)).toBeNull();
 	});
+});
+
+it('parseYear only accepts years in the data', () => {
+	expect(parseYear('1990', [1880, 2025])).toBe(1990);
+	for (const bad of [null, '', '1879', '2026', '19x0'])
+		expect(parseYear(bad, [1880, 2025])).toBeNull();
 });

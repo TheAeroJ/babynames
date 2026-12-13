@@ -15,6 +15,7 @@
 	let isHome = $derived(page.route.id === '/');
 
 	const links = [
+		{ href: resolve('/discover'), label: 'Discover' },
 		{ href: resolve('/year'), label: 'Years' },
 		{ href: resolve('/compare'), label: 'Compare' },
 		{ href: resolve('/about'), label: 'About' }

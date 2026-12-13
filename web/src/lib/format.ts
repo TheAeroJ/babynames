@@ -6,6 +6,8 @@ const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFra
 export const formatCount = (n: number) => integer.format(Math.round(n));
 export const formatCompact = (n: number) => compact.format(n);
 export const formatPercent = (share: number) => `${Math.round(share * 100)}%`;
+/** A share given in babies per 1,000, as "36.4%". */
+export const formatTenths = (perThousand: number) => `${+(perThousand / 10).toFixed(1)}%`;
 export const formatRank = (rank: number) => `#${integer.format(rank)}`;
 
 export function formatPerMillion(n: number): string {

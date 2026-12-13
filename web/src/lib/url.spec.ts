@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCompare, metricFrom, parseCompare } from './url';
+import { formatCompare, metricFrom, parseCompare, parseLetter } from './url';
 
 describe('metricFrom', () => {
 	it('reads a valid metric and falls back otherwise', () => {
@@ -28,5 +28,12 @@ describe('compare URL state', () => {
 		const many = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'].map((n) => `${n}-F`).join(',');
 		expect(parseCompare(many)).toHaveLength(6);
 		expect(parseCompare(null)).toEqual([]);
+	});
+});
+
+describe('parseLetter', () => {
+	it('reads a valid choice and rejects anything else', () => {
+		expect(parseLetter('last-n')).toEqual({ end: 'last', letter: 'n' });
+		for (const bad of [null, '', 'last-', 'middle-n', 'last-N', 'last-nn']) expect(parseLetter(bad)).toBeNull();
 	});
 });

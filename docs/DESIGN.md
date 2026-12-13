@@ -115,7 +115,9 @@ The heart of the app.
 - **(P1)** An animated bar-chart race of the top 10 across a chosen range of decades.
 
 ### 5.5 Trends & discoveries: `/discover` (P1)
-Curated, precomputed "story" cards, each linking into the name, year, or compare view:
+**Built in M2** as one prerendered page with seven sections. Average name length is part of the letters section, and the "extinct" list needs a name's peak to be in 1920 or earlier.
+
+Precomputed "story" cards, each linking into the name, year, or compare view:
 - **Diversity explosion:** the share of births going to the top 10 / top 100 names over time, and distinct names per year.
 - **Sex-flippers:** names whose majority sex changed (Leslie, Ashley, Lindsey, and others, all detected from the data).
 - **Most unisex now:** names closest to 50/50 with meaningful volume.
@@ -206,10 +208,10 @@ Steps:
 | `families/{prefix}.json` | Each family's members with totals, and its combined counts by sex (259 shards) | median 3 KB, max 63 KB | Opening a name that has a family |
 | `years/{year}.json` | Totals, top 100 per sex with previous rank, top 10 climbers, fallers and debuts | ~2.5 KB | Year view |
 | `years/{year}-{F,M}.json` | Every name for one year and sex in rank order, as `[name, count]`, plus the previous rank for the top 1,000 | median 27 KB, max 85 KB | Expanding a year list |
-| `stories/*.json` | Precomputed discovery datasets | ~5–30 KB each | Discover cards |
+| `stories.json` | The Discover page's lists, small charts, and letter and variety shares by year | 13 KB | Discover page (built into its HTML) |
 | `games/*.json` | Curated name pools by decade and volume | ~30 KB | Play view |
 
-`stories/` and `games/` are planned for M2 and M3.
+`games/` is planned for M3.
 
 **Series encoding:** `{"Mary": {"F": {"y0": 1880, "c": [7065, ...], "r": [1, ...]}, "M": {...}}}`. `c` holds counts and `r` official ranks, densely from `y0` to the series' last year, with 0/0 for years below the threshold. A name in a family also has `"fam"`, the name that leads it. Names with at least 1,000 births also have `"trend"`, a label and the year it hinges on (`["fad", 1972]`), and usually `"sim"`, up to 8 names with similar histories. Ranks are stored because the client can't recompute them without every name. Per-million values are derived on the client from the `meta.json` totals.
 
@@ -217,9 +219,16 @@ Steps:
 
 **Movers:** risers and fallers are names listed in both years and ranked in the top 1,000 in at least one. They are ordered by a two-proportion z-score: the change in the name's share of births divided by the variation expected from chance. Rows are `[name, count, previous count]`, and the page shows births per million. An earlier version used the ratio of ranks, which filled the lists with rare names, because ranks sit close together at the bottom. Raw births would have the opposite problem and favor names that are simply common. Debuts are names appearing for the first time for that sex. Placeholders ("Infant", "Unnamed") and names cut off at eight letters in the 1989 file ("Christop") are left out of all three lists; see `data/record_quirks.toml`.
 
-**Trend labels** (`src/babynames/trends.py`): every name with at least 1,000 births gets the first label that fits its popularity curve (babies per million of the same sex, summed over both sexes, averaged over five years): flipped, classic, gone, comeback, fad, new, rising, vintage, era, falling, steady, high, past. The thresholds were tuned by eye on well-known names, and the About page states them in plain words. The stories on `/discover` can reuse the labels.
+**Trend labels** (`src/babynames/trends.py`): every name with at least 1,000 births gets the first label that fits its popularity curve (babies per million of the same sex, summed over both sexes, averaged over five years): flipped, classic, gone, comeback, fad, new, rising, vintage, era, falling, steady, high, past. The thresholds were tuned by eye on well-known names, and the About page states them in plain words. The stories on `/discover` reuse the labels.
 
 **Similar histories:** two curves are compared by shape only. Each is scaled to the same area and square-rooted, and their dot product is the likeness (1 = identical). A list needs a likeness of at least 0.95, so a name with a unique history, such as Katina, has none. Suggestions are for the same sex, have at least 5,000 births, and include at most one spelling per family and none from the name's own (D10). Near-ties favor the better-known name. Skipping pairs whose median years differ by over 10 keeps this to about a second with no extra libraries.
+
+**Stories** (`src/babynames/stories.py`): each list has 10 names, chosen by rule, with one spelling per family:
+- *Fads:* "fad" names by peak height divided by the square of the spike's width, so tall, narrow spikes come first.
+- *Comebacks:* "comeback" names by how popular they were at both ends and how deep the dip was.
+- *Switched sides:* "flipped" names by births in the smaller of their two eras, which favors names really used both ways.
+- *Unisex:* 40–60% female in the latest year, with at least 1,000 births, most even first.
+- *Gone:* "gone" names that peaked by 1920, highest peak first.
 
 ### 6.4 Frontend
 - **Framework (decided):** **SvelteKit 3** (Svelte 5) with `adapter-static`, Vite, and TypeScript, on Node 24 LTS (pinned in `.nvmrc`). The build produces plain static files, so there is still no runtime server. SvelteKit adds file-based routing and pre-rendering, which are the standard way to structure a Svelte app.
@@ -301,7 +310,7 @@ Requirements in both phases:
 |---|---|---|
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
 | **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
-| **M2: Discover + families** (families, trend labels, similar names, caveat notes ✅) | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
+| **M2: Discover + families** (all built; families on the compare page still to do) | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
 | **M3: Play & polish** | Games, share cards, service worker, bar-chart race | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
 

@@ -61,6 +61,7 @@
 		In {first}, all the babies on record shared just <strong class="num">{formatCount(distinct(0))}</strong> names.
 		By {last} there were <strong class="num">{formatCount(distinct(last - first))}</strong>.
 	</p>
+	<p class="more"><a href={resolve('/discover')}>Discover more stories in the names →</a></p>
 </section>
 
 <section>
@@ -147,6 +148,10 @@
 		font-size: 1.35rem;
 		max-width: 34ch;
 		margin: 2.5rem auto;
+	}
+	.more {
+		font-family: var(--font-body);
+		font-size: 1rem;
 	}
 	.fact strong {
 		color: var(--accent);

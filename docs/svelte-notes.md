@@ -123,6 +123,11 @@ A prerendered page can't know the query string at build time, so reading `page.u
 - `$app/navigation` → `snapshot()`, to save a component's state when leaving a page and restore it on Back (`YearList.svelte`).
 - `$app/paths` → `resolve('/name/[name]', { name })` builds links that respect the base path. `asset()` does the same for files in `static/` (`lib/data.ts`).
 
+### 14b. Hooks, environment variables and files
+- `src/env.ts` declares the environment variables the build reads, with a check for each. They're imported from `$app/env/public`.
+- `src/hooks.server.ts` exports `handle`, which wraps the making of every page. Here it only runs during the build, to add the link-preview tags.
+- `+server.ts` makes a file instead of a page (`routes/sitemap.xml/+server.ts`, `routes/robots.txt/+server.ts`).
+
 ### 15. Imports: `#lib/...`
 SvelteKit 3 uses Node's *subpath imports* (see `"imports"` in `package.json`) instead of the older `$lib` alias. Subpath imports need exact file names, so it's `#lib/data.ts` and not `#lib/data`.
 

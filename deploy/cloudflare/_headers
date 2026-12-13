@@ -1,0 +1,22 @@
+# The same rules as deploy/Caddyfile. By default, Cloudflare makes browsers check for a new
+# version on every visit. That's right for pages, but these files never change under one address.
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Except this one, which says which version of the data is current. "!" removes the value above;
+# otherwise the two would be joined together.
+/data/meta.json
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+
+# Keep the free *.pages.dev copy out of search results, so only the real address shows up.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex

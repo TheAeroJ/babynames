@@ -1,0 +1,9 @@
+# Pages drawn in the browser don't have an HTML file of their own, so give these addresses the
+# almost empty page that can draw any of them (200.html; Cloudflare leaves off the ".html").
+# Any other address that isn't a real file gets 404.html. The Caddyfile does the same job for
+# the homelab.
+/compare /200 200
+/race /200 200
+/play/decade /200 200
+/play/higher /200 200
+/name/* /200 200

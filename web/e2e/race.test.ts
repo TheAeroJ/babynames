@@ -64,3 +64,34 @@ test('with reduced motion, the race moves one whole year at a time', async ({ pa
 			.evaluate((el) => getComputedStyle(el).transitionDuration)
 	).toBe('0s');
 });
+
+test('the race shows a choice of numbers, with the biggest mover in bold', async ({ page }) => {
+	// 1946: births jumped by a fifth. Robert kept his share, so it's the number of babies that moved.
+	await page.goto('/race?sex=M&from=1940&to=1940');
+	const year = page.getByRole('slider', { name: 'Year' });
+	await year.fill('1946');
+	const first = page
+		.getByRole('list', { name: /^Top 10 in/ })
+		.getByRole('listitem')
+		.first();
+	await expect(first).toHaveText(/^James, \d\.\d\d%, 87,\d{3} babies, [\d,]+ per million$/);
+	const numbers = (name: string) =>
+		page
+			.locator('.bar')
+			.filter({ has: page.getByText(name, { exact: true }) })
+			.locator('.track > .num');
+	const count = numbers('Robert').locator('span:not(.dot)').nth(1);
+	await expect(count).toHaveText(/^84,\d{3}$/);
+	await expect(numbers('Robert').locator('.moved')).toHaveText((await count.textContent())!);
+	await expect(page.getByText(/marks what changed most/)).toBeVisible();
+
+	// With only shares showing, there's nothing to tell apart.
+	await page.getByRole('checkbox', { name: 'Babies', exact: true }).uncheck();
+	await expect(page).toHaveURL(/show=percent\.perMillion/);
+	await expect(page.locator('.moved')).toHaveCount(0);
+	await page.getByRole('checkbox', { name: 'Per million births' }).uncheck();
+	await expect(first).toHaveText(/^James, \d\.\d\d%$/);
+	await expect(page.getByRole('checkbox', { name: '% of babies' })).toBeDisabled();
+	await page.reload();
+	await expect(first).toHaveText(/^James, \d\.\d\d%$/);
+});

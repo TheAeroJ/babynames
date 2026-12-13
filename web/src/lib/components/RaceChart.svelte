@@ -2,7 +2,16 @@
      The sums are in lib/race.ts; this component keeps the time and draws the bars. -->
 <script lang="ts">
 	import { FULL_RECORDS_FROM } from '#lib/names.ts';
-	import { BARS, barsAt, yearsAtTheTop, type RaceYears } from '#lib/race.ts';
+	import {
+		BARS,
+		barsAt,
+		biggestMovers,
+		FIGURES,
+		formatFigure,
+		yearsAtTheTop,
+		type Figure,
+		type RaceYears
+	} from '#lib/race.ts';
 	import { resolve } from '$app/paths';
 	import { prefersReducedMotion } from 'svelte/motion';
 
@@ -14,11 +23,21 @@
 		firstYear: number;
 		from: number;
 		to: number;
+		/** Which numbers to write beside each bar. */
+		show: Figure[];
 	}
-	let { years, totals, firstYear, from, to }: Props = $props();
+	let { years, totals, firstYear, from, to, show = $bindable() }: Props = $props();
 
-	// Always one decimal, so the numbers don't change width while they're moving.
-	const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+	const FIGURE_LABEL: Record<Figure, string> = {
+		percent: '% of babies',
+		count: 'Babies',
+		perMillion: 'Per million births'
+	};
+	const FIGURE_UNIT: Record<Figure, string> = {
+		percent: '',
+		count: ' babies',
+		perMillion: ' per million'
+	};
 
 	const SPEEDS = { Slow: 1, Normal: 2, Fast: 5 }; // years per second
 
@@ -35,6 +54,8 @@
 	let bars = $derived(barsAt(shown - firstYear, years, totals));
 	let longest = $derived(Math.max(...bars.map((b) => b.share)));
 	let top = $derived([...bars].sort((a, b) => a.place - b.place).slice(0, BARS));
+	// Worked out once a year, not at every moment, so the bold changes only when the year does.
+	let movers = $derived(biggestMovers(year - firstYear, years, totals, show));
 	let leaders = $derived(yearsAtTheTop(years, from - firstYear, year - firstYear));
 
 	// Each name keeps one color for the whole race, given out in order of first appearance so
@@ -69,6 +90,9 @@
 		if (!playing && atEnd) time = from;
 		playing = !playing;
 	}
+	function toggleFigure(figure: Figure, on: boolean) {
+		show = FIGURES.filter((f) => (f === figure ? on : show.includes(f)));
+	}
 	function scrub(to: number) {
 		playing = false;
 		time = to;
@@ -97,15 +121,37 @@
 					</option>{/each}
 			</select>
 		</label>
+		<!-- Hidden from screen readers because the slider already announces the year. -->
+		<div class="year num" aria-hidden="true">{year}</div>
 	</div>
+
+	<fieldset>
+		<legend>Show</legend>
+		{#each FIGURES as figure (figure)}
+			<label>
+				<!-- The last one can't be unchecked, so there's always a number to read. -->
+				<input
+					type="checkbox"
+					disabled={show.length === 1 && show[0] === figure}
+					bind:checked={() => show.includes(figure), (on) => toggleFigure(figure, on)}
+				/>
+				{FIGURE_LABEL[figure]}
+			</label>
+		{/each}
+	</fieldset>
 
 	<!-- The bars stay in alphabetical order in the page and are only *moved* into place, because
 	     moving an element within the page would cut its animation short. That order would make no
 	     sense read aloud, so screen readers get the plain list below instead. -->
-	<div class="race" style:--bars={BARS} aria-hidden="true">
-		<!-- First, so the bars are drawn over it. -->
-		<div class="year num">{year}</div>
-		{#each bars as { name, share, place } (name)}
+	<div
+		class="race"
+		class:several={show.length > 1}
+		style:--bars={BARS}
+		style:--figures={show.length}
+		aria-hidden="true"
+	>
+		{#each bars as bar (bar.name)}
+			{@const { name, share, place } = bar}
 			{@const out = place >= BARS}
 			<div class="bar" class:out style:--place={Math.min(place, BARS)}>
 				<a href={resolve('/name/[name]', { name })} tabindex="-1">{name}</a>
@@ -115,7 +161,12 @@
 						style:width="{(share / longest) * 100}%"
 						style:background={colors.get(name)}
 					></span>
-					<span class="num">{percent(share)}</span>
+					<span class="num">
+						{#each show as figure, i (figure)}
+							{#if i}<span class="dot">•</span>{/if}
+							<span class:moved={figure === movers.get(name)}>{formatFigure(figure, bar)}</span>
+						{/each}
+					</span>
 				</span>
 			</div>
 		{/each}
@@ -123,13 +174,21 @@
 	<!-- Updated only while paused, so it isn't a blur of announcements. -->
 	{#if !playing}
 		<ol class="visually-hidden" aria-label="Top {BARS} in {year}">
-			{#each top as { name, share } (name)}<li>{name}, {percent(share)}</li>{/each}
+			{#each top as bar (bar.name)}
+				<li>{bar.name}, {show.map((f) => formatFigure(f, bar) + FIGURE_UNIT[f]).join(', ')}</li>
+			{/each}
 		</ol>
 	{/if}
 
 	<p class="muted note">
-		Share of babies of the same sex given each name. The longest bar always fills the width, so
-		compare the percentages across years.
+		{#if movers.size}
+			<strong>Bold</strong> marks what changed most for each name since the year before, in
+			proportion: the number of babies, or the name's share of births. A name can gain babies just
+			because more were born that year. The percentage and births per million are both shares and
+			always change together{show.length === 3 ? ', so only births per million goes bold' : ''}.
+		{/if}
+		The longest bar always fills the width. To compare different years, use the percentage or births per
+		million, which allow for how many babies of that sex were born.
 		{#if from < FULL_RECORDS_FROM}Records before {FULL_RECORDS_FROM} are incomplete.{/if}
 	</p>
 </section>
@@ -154,7 +213,7 @@
 	.controls button {
 		min-width: 7.5rem;
 	}
-	input {
+	input[type='range'] {
 		flex: 1 1 180px;
 		min-width: 0;
 		height: 2rem;
@@ -166,7 +225,37 @@
 		border-radius: 8px;
 		background: var(--surface);
 	}
+	fieldset {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.1rem;
+		margin: 0 0 0.75rem;
+		padding: 0;
+		border: 0;
+	}
+	legend {
+		/* Floating a legend lets it sit on the same line as the checkboxes. */
+		float: left;
+		margin-right: 0.25rem;
+		padding: 0;
+		font-weight: 600;
+	}
+	fieldset label {
+		cursor: pointer;
+	}
+	fieldset input {
+		width: 1.1rem;
+		height: 1.1rem;
+		vertical-align: -0.15rem;
+		accent-color: var(--accent);
+	}
+	.moved {
+		color: var(--ink);
+		font-weight: 700;
+	}
 	.race {
+		/* Lets the styles below respond to the chart's own width, not the window's. */
+		container-type: inline-size;
 		--row: 2.4rem;
 		position: relative;
 		height: calc(var(--row) * var(--bars));
@@ -208,7 +297,7 @@
 		gap: 0.5rem;
 		min-width: 0;
 		/* Room for the percentage at the end of the longest bar. */
-		padding-right: 3.5rem;
+		padding-right: calc(var(--figures) * 4.1rem);
 	}
 	.fill {
 		flex: none;
@@ -216,20 +305,37 @@
 		border-radius: 0 5px 5px 0;
 	}
 	.track .num {
+		/* Flex ignores the spaces in the markup, so the gaps around the dots are all equal. */
+		display: flex;
+		gap: 0.35rem;
 		color: var(--ink-2);
 		font-size: 0.9rem;
+		white-space: nowrap;
+	}
+	/* Too narrow for a bar and several numbers side by side: put the numbers above a thinner bar. */
+	@container (max-width: 600px) {
+		.several .track {
+			flex-direction: column-reverse;
+			align-items: flex-start;
+			gap: 0.1rem;
+			padding-right: 0;
+		}
+		.several .fill {
+			height: 0.6rem;
+		}
+		.several .track .num {
+			font-size: 0.8rem;
+			line-height: 1.2;
+		}
 	}
 	.year {
-		position: absolute;
-		right: 0;
-		bottom: 0;
+		/* Stays at the right-hand edge, even when the controls wrap onto two rows on a phone. */
+		margin-left: auto;
+		padding-left: 1rem;
 		font-family: var(--font-display);
-		font-size: clamp(3rem, 12vw, 6rem);
+		font-size: 2.75rem;
 		font-weight: 700;
 		line-height: 1;
-		color: var(--ink-2);
-		opacity: 0.35;
-		pointer-events: none;
 	}
 	.note {
 		margin: 1rem 0 0;

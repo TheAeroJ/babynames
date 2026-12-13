@@ -1,7 +1,7 @@
 <script lang="ts">
 	import RaceChart from '#lib/components/RaceChart.svelte';
 	import { decadeList } from '#lib/games.ts';
-	import { parseRange } from '#lib/race.ts';
+	import { FIGURES, parseFigures, parseRange, type Figure } from '#lib/race.ts';
 	import { SEX_LABEL, SEXES, type Sex } from '#lib/types.ts';
 	import { updateQuery } from '#lib/url.ts';
 	import { page } from '$app/state';
@@ -15,6 +15,12 @@
 	let range = $derived(
 		parseRange(page.url.searchParams.get('from'), page.url.searchParams.get('to'), decades)
 	);
+
+	let show = $derived(parseFigures(page.url.searchParams.get('show')));
+	const setShow = (figures: Figure[]) =>
+		updateQuery(page.url, {
+			show: figures.length === FIGURES.length ? null : figures.join('.')
+		});
 
 	// Moving one end past the other takes the other along, so the range is never backwards.
 	const setFrom = (from: number) =>
@@ -60,6 +66,7 @@
 		firstYear={first}
 		from={Math.max(first, range.from)}
 		to={Math.min(last, range.to + 9)}
+		bind:show={() => show, setShow}
 	/>
 {/key}
 

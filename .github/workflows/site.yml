@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # adds a "Run workflow" button, to publish again without a change
 
 permissions:
   contents: read
@@ -42,7 +43,7 @@ jobs:
         run: npm run build
         working-directory: web
         env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_URL: https://names.jaredmiles.me
       - name: Test in browsers
         run: npx playwright install --with-deps chromium webkit && npm run test:e2e
         working-directory: web
@@ -58,10 +59,13 @@ jobs:
 
   deploy:
     needs: test
-    # Only from main, and only once the Cloudflare project has been set up.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.CLOUDFLARE_PROJECT != ''
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Where the Cloudflare secrets are kept. Only this job can read them, not the tests.
+    environment:
+      name: production
+      url: https://names.jaredmiles.me
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -71,4 +75,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy site --project-name=${{ vars.CLOUDFLARE_PROJECT }} --branch=main
+          command: pages deploy site --project-name=babynames --branch=main

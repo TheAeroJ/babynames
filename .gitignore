@@ -14,3 +14,6 @@ web/static/data/
 
 # Per-machine settings (copy .env.example)
 .env
+
+# Wrangler's local notes, including the Cloudflare account's details
+.wrangler/

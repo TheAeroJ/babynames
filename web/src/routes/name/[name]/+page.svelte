@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FamilySection from '#lib/components/FamilySection.svelte';
 	import NameChart from '#lib/components/NameChart.svelte';
+	import ShareCard from '#lib/components/ShareCard.svelte';
 	import SimilarNames from '#lib/components/SimilarNames.svelte';
 	import SearchBox from '#lib/components/SearchBox.svelte';
 	import { formatCount, formatPercent, formatRank } from '#lib/format.ts';
@@ -78,6 +79,14 @@
 				<a href="{resolve('/about')}#trends">How labels work</a>
 			</p>
 		{/if}
+		<div class="share">
+			<!-- The card shows what the chart shows: this spelling, or all of them. -->
+			<ShareCard
+				name={data.name}
+				data={combined ? data.family! : found}
+				meta={data.meta}
+			/>
+		</div>
 	</header>
 
 	<section class="tiles" aria-label="Highlights">
@@ -236,6 +245,9 @@
 		border-radius: 999px;
 		color: var(--accent);
 		font-weight: 700;
+	}
+	.share {
+		margin: 0 0 1.5rem;
 	}
 	.tiles {
 		display: grid;

@@ -132,7 +132,7 @@ Precomputed "story" cards, each linking into the name, year, or compare view:
 - **Guess the Decade (P1):** shown a set of five names from one year, guess the decade. Score by distance: 100 points for the right decade, then 60, 30, 10 and 0. A game is five rounds from five different decades. Each round has three names that point strongly to the year and two vaguer ones (§6.3), and the answer shows all five on a chart.
 - **Higher or Lower (P1):** was *Name A* or *Name B* more popular in year Y? Keep going until a wrong answer. Both names come from that year's top 100, and the gap narrows from at least 4× to about 1.15–1.5×.
 - **Name Roulette (P2):** a random name with optional filters (era, sex, rarity band, starting letter). Useful for parents and writers.
-- **Shareable result cards (P2):** pre-rendered or client-generated PNG/OG images, e.g. "My name peaked in 1987."
+- **Shareable cards (P2, built in M3 for names):** "Make a card" on a name page draws a 1200 × 630 picture (saved at twice that size) with the name, its trend label, four key numbers and a chart. It's drawn in the browser with a `<canvas>` (`web/src/lib/card.ts`), so nothing is uploaded. With "Combine all spellings" on, the card covers the whole family. Saving always works; the share button needs HTTPS. Link previews (OG images) aren't included, because name pages aren't prerendered.
 
 ### 5.7 About (P0)
 - Data source, methodology (normalization, rank, trend labels, how name families are formed), caveats, and data vintage.
@@ -321,7 +321,7 @@ Requirements in both phases:
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
 | **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
 | **M2: Discover + families** ✅ | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
-| **M3: Play & polish** | Games ✅, bar-chart race ✅, offline support ✅, share cards | P1 complete |
+| **M3: Play & polish** ✅ | Games, share cards, offline support, bar-chart race | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
 
 ---

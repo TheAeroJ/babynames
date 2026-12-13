@@ -55,28 +55,35 @@ export interface CompareEntry {
 	name: string;
 	sex: Sex;
 	slot: number;
+	/** Count every spelling in the name's family together. */
+	all?: boolean;
 }
 
-/** Parse ?n=Emma-F-0,Liam-M-1. A missing or clashing slot is replaced with the first free one. */
+/** Whether two entries draw the same line. The color doesn't matter. */
+export const sameLine = (a: CompareEntry, b: CompareEntry) =>
+	a.name === b.name && a.sex === b.sex && !a.all === !b.all;
+
+/** Parse ?n=Emma-F-0,Aiden-M-1-all. A missing or clashing slot is replaced with the first free one. */
 export function parseCompare(value: string | null): CompareEntry[] {
 	const entries: CompareEntry[] = [];
 	const used = new Set<number>();
 	for (const part of (value ?? '').split(',')) {
-		const m = /^([A-Za-z]{2,15})-([FM])(?:-([0-5]))?$/.exec(part.trim());
+		const m = /^([A-Za-z]{2,15})-([FM])(?:-([0-5]))?(-all)?$/.exec(part.trim());
 		if (!m || entries.length >= MAX_COMPARE) continue;
 		const name = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
 		const sex = m[2] as Sex;
-		if (entries.some((e) => e.name === name && e.sex === sex)) continue;
+		const all = m[4] !== undefined;
+		if (entries.some((e) => sameLine(e, { name, sex, slot: 0, all }))) continue;
 		let slot = m[3] === undefined ? -1 : Number(m[3]);
 		if (slot < 0 || used.has(slot)) slot = freeSlot(used);
 		used.add(slot);
-		entries.push({ name, sex, slot });
+		entries.push({ name, sex, slot, ...(all && { all }) });
 	}
 	return entries;
 }
 
 export function formatCompare(entries: CompareEntry[]): string {
-	return entries.map((e) => `${e.name}-${e.sex}-${e.slot}`).join(',');
+	return entries.map((e) => `${e.name}-${e.sex}-${e.slot}${e.all ? '-all' : ''}`).join(',');
 }
 
 export function freeSlot(used: ReadonlySet<number>): number {

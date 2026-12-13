@@ -191,7 +191,7 @@
 			</table>
 		</div>
 		<p>
-			<a href="{resolve('/compare')}?n={data.name}-{main.sex}-0">Compare {data.name} with other names →</a>
+			<a href="{resolve('/compare')}?n={data.name}-{main.sex}-0{combined ? '-all' : ''}">Compare {data.name} with other names →</a>
 		</p>
 	</section>
 {:else}

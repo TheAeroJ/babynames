@@ -322,3 +322,41 @@ test('the letter chart lists the names behind a letter, for any year', async ({ 
 	await boys.getByRole('link', { name: 'Mason' }).click();
 	await expect(page).toHaveURL(/\/name\/Mason$/);
 });
+
+test('compare can chart all spellings of a name as one line', async ({ page }) => {
+	await page.goto('/compare?n=Aiden-M-0,Aidan-M-1,Mary-F-2,Christop-M-3');
+	const names = page.getByRole('list', { name: 'Names on the chart' });
+	const aiden = names.getByRole('button', { name: 'All spellings of Aiden (M)' });
+	await expect(aiden).toHaveAttribute('aria-pressed', 'false');
+	// Christop has no other spellings, so there's nothing to switch.
+	await expect(names.getByRole('button', { name: 'All spellings of Christop (M)' })).toHaveCount(0);
+
+	await aiden.click();
+	await expect(page).toHaveURL(/Aiden-M-0-all/);
+	await expect(aiden).toHaveAttribute('aria-pressed', 'true');
+	const row = page.locator('tbody tr').filter({ hasText: 'Aiden+ (M)' }).last();
+	await expect(row).toContainText(/\d+ spellings/);
+	await expect(page.getByText(/means all of a name's spellings/)).toBeVisible();
+
+	// Aidan is in the same family, so it can't be switched to the same line.
+	await names.getByRole('button', { name: 'All spellings of Aidan (M)' }).click();
+	await expect(page.getByText('All spellings of Aidan already on the chart.')).toBeVisible();
+	await expect(page).not.toHaveURL(/Aidan-M-1-all/);
+
+	await page.reload();
+	await aiden.click();
+	await expect(page).not.toHaveURL(/-all/);
+});
+
+test('comparing from a combined name page keeps all its spellings', async ({ page }) => {
+	await page.goto('/name/Aidan?all=1');
+	await page.getByRole('link', { name: /Compare Aidan with other names/ }).click();
+	await expect(page).toHaveURL(/n=Aidan-M-0-all$/);
+	await expect(page.getByRole('button', { name: 'All spellings of Aidan (M)' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	// A name without a family is charted alone, even if the link asks for all spellings.
+	await page.goto('/compare?n=Christop-M-0,Christop-M-1-all');
+	await expect(page.getByRole('list', { name: 'Names on the chart' }).getByRole('listitem')).toHaveCount(1);
+});

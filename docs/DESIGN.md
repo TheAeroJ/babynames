@@ -103,7 +103,7 @@ The heart of the app.
 
 ### 5.3 Compare: `/compare?n=Emma-F,Olivia-F,Liam-M` (P0)
 - Overlay up to 6 name–sex series on one chart with consistent colors.
-- Add or remove names inline, and switch the metric.
+- Add or remove names inline, switch a name to all its spellings (§5.8), and switch the metric.
 - Show a small table of peak year, total, and latest-year rank for each name.
 
 ### 5.4 Year view: `/year/:year` (P0)
@@ -161,7 +161,7 @@ The goal is to treat Aiden, Aidan, Ayden, and Aden as one "family" when that is 
 
 **In the UI:**
 - The name page shows its family, links to each member, and has a "Combine all spellings" chart toggle (`?all=1`). ✅
-- Compare accepts families as series. (Not built yet.)
+- On the compare page, a name with a family has an "All spellings" switch that charts the whole family as one line, marked with a "+" (`?n=Aiden-M-0-all`). A single spelling and its family can be on the chart together, but the same family can't be added twice from the page.
 - (P2) The year view can optionally rank families instead of exact spellings. Rankings can change noticeably when spellings are combined, which could make a good Discover story.
 - Families are always labeled as *estimated groupings*. The about page explains the method.
 
@@ -311,7 +311,7 @@ Requirements in both phases:
 |---|---|---|
 | **M0: Pipeline** ✅ | Ingest, validate, emit `meta`, search, name shards, and years; with tests | `babynames build` produces the data in < 30 s; round-trip test passes |
 | **M1: MVP** ✅ | Home, search, name profile, compare, year view, about | All P0 requirements; performance budgets met; running in the homelab |
-| **M2: Discover + families** (all built; families on the compare page still to do) | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
+| **M2: Discover + families** ✅ | Story datasets and cards, trend labels, similar names, caveat badges, name families (§5.8) with the overrides file and review tooling | 6+ story cards live; families meet the precision target on the gold set |
 | **M3: Play & polish** | Games, share cards, service worker, bar-chart race | P1 complete |
 | **M4: Extras** | Name roulette, analytics, public hosting, state data; life-table estimates (§12) if a source is found | As prioritized |
 

@@ -73,9 +73,14 @@ The "All" list on a year page brings in several ideas at once:
 
 `VirtualList` also shows how far `$derived` goes: the rows to draw are just a calculation from the scroll position.
 
-### 10b. Not used yet
+### 10b. Side effects: `$effect`
+An `$effect` runs after the page updates, and again when a reactive value it read has changed. It's for things outside Svelte, such as timers; if you only want to calculate a value, use `$derived`. The function it returns cleans up before the next run and when the component goes away.
+
+The race chart uses one to run its clock. The effect reads only `playing`, so it starts a `requestAnimationFrame` loop on Play and stops it on Pause. Everything on screen is still `$derived` from one `$state`: the time.
+→ `RaceChart.svelte`, which also reads `prefersReducedMotion` from `svelte/motion`
+
+### 10c. Not used yet
 These will come up in later milestones:
-- `$effect` for side effects such as timers or third-party libraries. It's rarely needed, and is often a sign that `$derived` would be better.
 - Context: `setContext` / `getContext`.
 - Transitions and animations: `transition:`, `animate:`.
 

@@ -160,6 +160,14 @@ def test_decade_clues(out):
     assert "Linda" in strong and "Elizabeth" not in strong
 
 
+def test_race_file(years, out):
+    race = json.loads((out / "race.json").read_text())
+    for sex in SEXES:
+        assert len(race[sex]) == len(years)
+        for yd, rows in zip(years, race[sex]):
+            assert [tuple(row) for row in rows] == list(yd.ranked[sex][:15])
+
+
 def test_known_values(out):
     y1880 = json.loads((out / "years/1880.json").read_text())
     assert y1880["top"]["F"][0] == ["Mary", 7065, None]

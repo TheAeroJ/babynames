@@ -15,6 +15,14 @@ export function formatPerMillion(n: number): string {
 	return n.toPrecision(2);
 }
 
+/** A change as "+38%", "−25%" or, from doubling upwards, "×2.7". */
+export function formatChange(now: number, before: number): string {
+	const ratio = now / before;
+	if (ratio >= 1.995) return `×${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}`;
+	const percent = Math.round((ratio - 1) * 100);
+	return `${percent < 0 ? '−' : '+'}${Math.abs(percent)}%`;
+}
+
 export function formatMetric(metric: Metric, value: number): string {
 	if (metric === 'rank') return formatRank(value);
 	if (metric === 'perMillion') return formatPerMillion(value);

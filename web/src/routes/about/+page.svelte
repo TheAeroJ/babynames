@@ -63,6 +63,14 @@
 			The name's position among names of the same sex that year, as published by SSA. Ties are broken
 			alphabetically.
 		</dd>
+		<dt>Biggest risers and fallers</dt>
+		<dd>
+			For each name, we compare its share of births with the year before, then divide the change by
+			how much a name that common would be expected to vary by chance (statisticians call this a
+			z-score). Going by rank or percentage alone would fill the lists with rare names, where a
+			few extra babies look like a huge jump. Names need to be in the top 1,000 in at least one of the
+			two years, and listed in both.
+		</dd>
 		<dt>Typical birth year</dt>
 		<dd>
 			The median birth year of everyone recorded with the name: half were born earlier, half later. It

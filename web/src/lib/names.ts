@@ -47,6 +47,21 @@ export function metricValues(series: Series, sex: Sex, meta: Meta, metric: Metri
 	});
 }
 
+/**
+ * Social Security numbers began in late 1936. People born earlier are only in the records if
+ * they applied later in life, so years before this are incomplete.
+ */
+export const FULL_RECORDS_FROM = 1937;
+
+/** Which caveats (docs/DESIGN.md §2.3) apply to a chart of these series. */
+export function chartCaveats(list: Series[], meta: Meta): { partialRecords: boolean; gaps: boolean } {
+	return {
+		partialRecords: list.some((s) => s.y0 < FULL_RECORDS_FROM),
+		// A year missing in the middle, or at the end because the name is no longer listed.
+		gaps: list.some((s) => s.c.includes(0) || s.y0 + s.c.length - 1 < meta.years[1])
+	};
+}
+
 export interface SexStats {
 	total: number;
 	firstYear: number;

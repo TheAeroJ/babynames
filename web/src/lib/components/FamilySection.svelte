@@ -20,7 +20,7 @@
 				{found.members.length} spellings we group as one name. This is an estimate, based on how names sound
 				and when they were popular. <a href={resolve('/about')}>How it works</a>
 			</p>
-			<ul>
+			<ul class="pills">
 				{#each showAll ? found.members : found.members.slice(0, FIRST) as [member, f, m] (member)}
 					<li>
 						<a
@@ -49,23 +49,6 @@
 	}
 	p {
 		max-width: 62ch;
-	}
-	ul {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	li a {
-		display: inline-block;
-		padding: 0.35rem 0.9rem;
-		border: 1px solid transparent;
-		border-radius: 999px;
-		background: var(--accent-soft);
-		text-decoration: none;
-		font-weight: 600;
 	}
 	li a[aria-current] {
 		background: none;

@@ -30,9 +30,19 @@
 		/** Describes the values, e.g. "Babies per year". Used for the table and screen readers. */
 		valueLabel: string;
 		height?: number;
+		/** Tint the years before `before`, to mark them as less reliable. */
+		shade?: { before: number; label: string };
 	}
-	let { series, x0, scale = 'linear', invert = false, format, valueLabel, height = 320 }: Props =
-		$props();
+	let {
+		series,
+		x0,
+		scale = 'linear',
+		invert = false,
+		format,
+		valueLabel,
+		height = 320,
+		shade
+	}: Props = $props();
 
 	// SVELTE: `bind:clientWidth` (below) writes the container's width into this variable, and
 	// everything derived from it re-runs when the window is resized.
@@ -151,7 +161,9 @@
 	let readout = $derived(
 		hover === null
 			? ''
-			: `${x0 + hover}: ` + series.map((s) => `${s.label} ${show(s.values[hover!])}`).join(', ')
+			: `${x0 + hover}: ` +
+				series.map((s) => `${s.label} ${show(s.values[hover!])}`).join(', ') +
+				(shade && x0 + hover < shade.before ? `. ${shade.label}` : '')
 	);
 	let tooltipLeft = $derived(hover === null ? 0 : x(hover) > width - 200 ? x(hover) - 190 : x(hover) + 14);
 </script>
@@ -184,6 +196,16 @@
 			onfocus={() => (hover ??= count - 1)}
 			onblur={() => (hover = null)}
 		>
+			{#if shade}
+				<rect
+					class="shade"
+					x={margin.left}
+					y={margin.top}
+					width={x(shade.before - x0) - margin.left}
+					height={plotH}
+				/>
+				<text class="shade-label" x={margin.left + 6} y={margin.top - 4}>{shade.label}</text>
+			{/if}
 			{#each yTicks as t (t)}
 				<line class="grid" x1={margin.left} x2={margin.left + plotW} y1={y(t)} y2={y(t)} />
 				<text class="tick" x={margin.left - 8} y={y(t)} dy="0.32em" text-anchor="end">
@@ -226,6 +248,7 @@
 						<span class="muted"><span class="key" style:color={s.color}></span>{s.label}</span>
 					</div>
 				{/each}
+				{#if shade && x0 + hover < shade.before}<div class="muted">{shade.label}</div>{/if}
 			</div>
 		{/if}
 	</div>
@@ -283,6 +306,13 @@
 	.grid {
 		stroke: var(--grid);
 		stroke-width: 1;
+	}
+	.shade {
+		fill: var(--shade);
+	}
+	.shade-label {
+		fill: var(--ink-2);
+		font-size: 11px;
 	}
 	.tick {
 		fill: var(--ink-2);

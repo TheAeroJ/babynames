@@ -1,6 +1,7 @@
 <script lang="ts">
 	import YearList from '#lib/components/YearList.svelte';
 	import { formatChange, formatCount, formatPerMillion } from '#lib/format.ts';
+	import { FULL_RECORDS_FROM } from '#lib/names.ts';
 	import { SEX_LABEL, SEXES, type DebutRow, type MoverRow, type Sex } from '#lib/types.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -77,6 +78,12 @@
 		sharing <strong class="num">{formatCount(summary.distinct.F + summary.distinct.M)}</strong> different
 		names ({formatCount(summary.distinct.F)} female, {formatCount(summary.distinct.M)} male).
 	</p>
+	{#if year < FULL_RECORDS_FROM}
+		<p class="muted">
+			Records from before {FULL_RECORDS_FROM} are incomplete: many people born then never got a Social
+			Security number, especially men. <a href={resolve('/about')}>About the data</a>
+		</p>
+	{/if}
 </header>
 
 <div class="columns">

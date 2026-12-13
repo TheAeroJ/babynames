@@ -104,6 +104,30 @@ def test_family_files_add_up(out):
     assert aiden["M"]["r"][i] == 1  # together, they beat every single spelling that year
 
 
+def test_trends_and_similar_names(out):
+    meta = json.loads((out / "meta.json").read_text())
+    names = {}
+    for key in meta["shards"]:
+        names.update(json.loads((out / f"names/{key}.json").read_text()))
+
+    expected = {
+        "Elizabeth": "classic", "Victor": "steady", "Katina": "fad", "Jennifer": "era", "Gertrude": "vintage",
+        "Laura": "past", "Hazel": "comeback", "Leslie": "flipped", "Jean": "vintage", "Khaleesi": "new",
+        "Mateo": "rising", "Liam": "high", "Aiden": "falling", "Tameka": "gone",
+    }  # fmt: skip
+    assert {name: names[name]["trend"][0] for name in expected} == expected
+    assert names["Katina"]["trend"][1] == 1972  # the spike itself, not its smoothed center
+
+    assert "Heather" in names["Jennifer"]["sim"]
+    for name, entry in names.items():
+        similar = entry.get("sim", [])
+        families = [names[other].get("fam", other) for other in similar]
+        assert len(set(families)) == len(families), name
+        assert entry.get("fam", name) not in families, name
+    for name in ("Infant", "Unknown", "Christop"):  # record-keeping quirks, not names
+        assert "trend" not in names[name] and "sim" not in names[name]
+
+
 def test_known_values(out):
     y1880 = json.loads((out / "years/1880.json").read_text())
     assert y1880["top"]["F"][0] == ["Mary", 7065, None]

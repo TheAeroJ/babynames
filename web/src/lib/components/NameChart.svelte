@@ -4,7 +4,7 @@
 	import LineChart from './LineChart.svelte';
 	import MetricToggle from './MetricToggle.svelte';
 	import { formatMetric, METRIC_LABEL } from '#lib/format.ts';
-	import { metricValues } from '#lib/names.ts';
+	import { chartCaveats, FULL_RECORDS_FROM, metricValues } from '#lib/names.ts';
 	import type { Meta, Metric, Series, Sex } from '#lib/types.ts';
 
 	interface Line {
@@ -26,6 +26,8 @@
 		}))
 	);
 
+	let caveats = $derived(chartCaveats(lines.map((l) => l.series), meta));
+
 	const descriptions: Record<Metric, string> = {
 		count: 'Babies given the name each year.',
 		perMillion:
@@ -45,7 +47,24 @@
 	invert={metric === 'rank'}
 	format={(v) => formatMetric(metric, v)}
 	valueLabel={METRIC_LABEL[metric]}
+	shade={caveats.partialRecords ? { before: FULL_RECORDS_FROM, label: 'Partial records' } : undefined}
 />
+{#if caveats.partialRecords || caveats.gaps}
+	<ul class="caveats muted">
+		{#if caveats.partialRecords}
+			<li>
+				<strong>Before {FULL_RECORDS_FROM}</strong> (shaded), many births were never recorded by Social
+				Security, especially boys'. Baby counts from those years are too low.
+			</li>
+		{/if}
+		{#if caveats.gaps}
+			<li>
+				<strong>Breaks in a line</strong>, or a line that stops early, are years when fewer than 5
+				babies of that sex got the name. The source leaves those out.
+			</li>
+		{/if}
+	</ul>
+{/if}
 
 <style>
 	.controls {
@@ -54,6 +73,12 @@
 		align-items: center;
 		gap: 0.5rem 1rem;
 		margin-bottom: 1rem;
+	}
+	.caveats {
+		margin: 0.75rem 0 0;
+		padding: 0;
+		list-style: none;
+		font-size: 0.875rem;
 	}
 	p {
 		margin: 0;

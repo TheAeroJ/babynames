@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	atYear,
+	chartCaveats,
 	dominantSex,
 	femaleShare,
 	metricValues,
@@ -29,6 +30,19 @@ const ann: NameData = {
 	F: { y0: 2001, c: [10, 0, 40], r: [5, 0, 2] },
 	M: { y0: 2000, c: [5], r: [900] }
 };
+
+describe('chartCaveats', () => {
+	const at = (y0: number, c: number[]) => ({ y0, c, r: c });
+	it('flags years before full records', () => {
+		expect(chartCaveats([at(1936, [5])], meta).partialRecords).toBe(true);
+		expect(chartCaveats([at(1937, [5])], meta).partialRecords).toBe(false);
+	});
+	it('flags years missing in the middle or at the end, but not before the first', () => {
+		expect(chartCaveats([at(2002, [5, 5])], meta).gaps).toBe(false);
+		expect(chartCaveats([at(2001, [5, 0, 5])], meta).gaps).toBe(true);
+		expect(chartCaveats([at(2001, [5, 5])], meta).gaps).toBe(true);
+	});
+});
 
 describe('normalizeName', () => {
 	it('fixes case and whitespace', () => expect(normalizeName('  mARY ')).toBe('Mary'));

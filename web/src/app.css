@@ -9,6 +9,7 @@
 	--ink-2: #5f5a54;
 	--line: #e7e2da;
 	--grid: #efebe5;
+	--shade: #f6f3ee;
 	--accent: #5b3fd6;
 	--accent-soft: #ece8fc;
 	--up: #0b7a20;
@@ -42,6 +43,7 @@
 		--ink-2: #a39d96;
 		--line: #2e2c2a;
 		--grid: #262524;
+		--shade: #211f1e;
 		--accent: #a594f5;
 		--accent-soft: #26213d;
 		--up: #3ec455;
@@ -65,6 +67,7 @@
 	--ink-2: #a39d96;
 	--line: #2e2c2a;
 	--grid: #262524;
+	--shade: #211f1e;
 	--accent: #a594f5;
 	--accent-soft: #26213d;
 	--up: #3ec455;
@@ -122,6 +125,25 @@ input,
 select {
 	font: inherit;
 	color: inherit;
+}
+
+/* A row of rounded links, for lists of names. */
+.pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+.pills a {
+	display: inline-block;
+	padding: 0.35rem 0.9rem;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: var(--accent-soft);
+	text-decoration: none;
+	font-weight: 600;
 }
 
 .card {

@@ -86,6 +86,35 @@
 			and Katie) and forms from other languages (John and Juan) stay separate. Spellings with fewer than
 			100 babies in total aren't grouped.
 		</dd>
+		<dt id="trends">Trend labels</dt>
+		<dd>
+			Each name with at least 1,000 babies gets one label, from the shape of its popularity curve
+			(babies per million births, averaged over five years). The first one that fits is used:
+			<ul>
+				<li><strong>Switched sides:</strong> went from mostly one sex to mostly the other.</li>
+				<li><strong>Classic:</strong> in the top 200 every year for the last 100 years.</li>
+				<li><strong>Out of use:</strong> not listed at all in the last ten years.</li>
+				<li>
+					<strong>Comeback:</strong> was popular, fell to a third of that or less, then at least tripled.
+				</li>
+				<li><strong>Fad:</strong> spent 12 years or less near its peak, and has since lost three quarters of it.</li>
+				<li><strong>Newcomer:</strong> first listed in the last 40 years, and still at half its peak or more.</li>
+				<li><strong>Rising:</strong> at least 50% more popular than ten years ago.</li>
+				<li>
+					<strong>Vintage</strong> and <strong>Of its era:</strong> a quarter of its peak or less. Vintage names
+					peaked by 1940.
+				</li>
+				<li><strong>Falling:</strong> down by a third or more in ten years.</li>
+				<li><strong>Steady:</strong> no big swings in 60 years.</li>
+				<li><strong>Near its peak</strong> and <strong>Past its peak:</strong> everything else.</li>
+			</ul>
+		</dd>
+		<dt>Similar histories</dt>
+		<dd>
+			Names for the same sex whose popularity curves have nearly the same shape, whatever their height.
+			Near-ties go to the better-known name. Other spellings of the name itself are left out, and only
+			names with at least 5,000 babies are suggested.
+		</dd>
 		<dt>Typical birth year</dt>
 		<dd>
 			The median birth year of everyone recorded with the name: half were born earlier, half later. It

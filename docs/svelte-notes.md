@@ -35,6 +35,7 @@ A value calculated from other reactive values, and recalculated automatically wh
 - `{#if}` … `{:else}` … `{/if}` shows content conditionally.
 - `{#each items as item, i (key)}` repeats content for a list. The `(key)` tells Svelte which item is which when the list changes.
 - `{@const x = ...}` declares a local constant inside a block (`LineChart.svelte`, `YearList.svelte`).
+- `{#if found.trend}` also narrows the type: inside the block, TypeScript knows `found.trend` exists (`routes/name/[name]/+page.svelte`).
 - `class:name={condition}` and `style:color={value}` set a class or a style property (`SearchBox.svelte`, `LineChart.svelte`).
 - `onclick={handler}` and other event attributes attach handlers; they're plain HTML attribute names.
 

@@ -18,7 +18,11 @@ A name shard looks like::
 
 ``c`` and ``r`` hold the count and the official rank for each year from ``y0`` through
 the series' last year. A 0 in both means the name was below the 5-per-year floor that year.
-A name in a family also has ``"fam"``: the family's leading name, which is its key in families/.
+Some names also have (see families.py and trends.py):
+
+    "fam"    the leading name of its spelling family, which is its key in families/
+    "trend"  a label for its history and the year that label hinges on: ["fad", 1974]
+    "sim"    names for the same sex whose popularity rose and fell most like it, best first
 
 To find a name's shard, the client lowercases the name and picks the longest key in
 ``meta.shards`` that is a prefix of it (see ``shard_for``).
@@ -36,6 +40,7 @@ from pathlib import Path
 from .families import Overrides, describe_changes, group, name_stats
 from .ingest import SEXES, YearData
 from .quirks import Quirks
+from .trends import MIN_TREND_BIRTHS, describe, popularity, shape, similar_names
 
 SCHEMA_VERSION = 1
 # Update this by hand during each manual data refresh. It is the "as of" date in NationalReadMe.pdf.
@@ -143,7 +148,7 @@ def change_score(count: int, total: int, prev_count: int, prev_total: int) -> fl
 
 
 def _year_summary(
-    yd: YearData, prev: YearData | None, first_year: dict[tuple[str, str], int], quirks: Quirks
+    yd: YearData, prev: YearData | None, debut_year: dict[tuple[str, str], int], quirks: Quirks
 ) -> dict:
     out: dict = {
         "year": yd.year,
@@ -185,7 +190,7 @@ def _year_summary(
         out["debuts"][sex] = [
             [name, count]
             for name, count in rows
-            if first_year[(name, sex)] == yd.year and not quirks.hides(name, sex, yd.year)
+            if debut_year[(name, sex)] == yd.year and not quirks.hides(name, sex, yd.year)
         ][:MOVERS_N]
     return out
 
@@ -255,12 +260,29 @@ def build(
     family_entries = {leader: _dumps(_family_entry(members, series, years)) for leader, members in families.items()}
     family_plan = _write_shards("families", family_entries, outputs)
 
+    # --- trend labels and similar names ---
+    first_year = years[0].year
+    year_totals = {sex: [yd.total(sex) for yd in years] for sex in SEXES}
+    not_names = quirks.placeholders | {name for _, _, name in quirks.truncated}
+    trends, shapes = {}, {}
+    for name, by_sex in series.items():
+        if name in not_names or sum(s.total for s in by_sex.values()) < MIN_TREND_BIRTHS:
+            continue
+        curve = popularity(by_sex, year_totals, first_year)
+        trends[name] = describe(by_sex, curve, first_year)
+        shapes[name] = shape(by_sex, curve)
+    similar = similar_names(shapes, leader_of)
+
     # --- name shards ---
     entries = {}
     for name, by_sex in series.items():
         entry: dict = {sex: s.to_json() for sex, s in by_sex.items()}
         if name in leader_of:
             entry["fam"] = leader_of[name]
+        if trend := trends.get(name):
+            entry["trend"] = trend.to_json()
+        if name in similar:
+            entry["sim"] = similar[name]
         entries[name] = _dumps(entry)
     plan = _write_shards("names", entries, outputs)
 
@@ -279,10 +301,10 @@ def build(
         outputs[f"search/{letter}.json"] = _dumps(letter_rows)
 
     # --- years ---
-    first_year = {(name, sex): s.y0 for name, by_sex in series.items() for sex, s in by_sex.items()}
+    debut_year = {(name, sex): s.y0 for name, by_sex in series.items() for sex, s in by_sex.items()}
     for i, yd in enumerate(years):
         prev = years[i - 1] if i else None
-        outputs[f"years/{yd.year}.json"] = _dumps(_year_summary(yd, prev, first_year, quirks))
+        outputs[f"years/{yd.year}.json"] = _dumps(_year_summary(yd, prev, debut_year, quirks))
         for sex in SEXES:
             outputs[f"years/{yd.year}-{sex}.json"] = _dumps(_year_names(yd, prev, sex))
 
@@ -300,7 +322,7 @@ def build(
             "source": "U.S. Social Security Administration, national baby names",
             "vintage": SOURCE_VINTAGE,
             "years": [years[0].year, years[-1].year],
-            "totals": {sex: [yd.total(sex) for yd in years] for sex in SEXES},
+            "totals": year_totals,
             "distinct": {sex: [len(yd.ranked[sex]) for yd in years] for sex in SEXES},
             "shards": sorted(plan),
             "familyShards": sorted(family_plan),

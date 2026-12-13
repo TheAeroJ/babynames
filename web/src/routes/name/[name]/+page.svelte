@@ -1,9 +1,11 @@
 <script lang="ts">
 	import FamilySection from '#lib/components/FamilySection.svelte';
 	import NameChart from '#lib/components/NameChart.svelte';
+	import SimilarNames from '#lib/components/SimilarNames.svelte';
 	import SearchBox from '#lib/components/SearchBox.svelte';
 	import { formatCount, formatPercent, formatRank } from '#lib/format.ts';
 	import { femaleShare, sexStats, totalBirths, typicalBirthYear, dominantSex } from '#lib/names.ts';
+	import { TREND_LABEL, trendSentence } from '#lib/trends.ts';
 	import { SEX_LABEL, SEXES, type Family, type Series, type Sex } from '#lib/types.ts';
 	import { metricFrom, updateQuery } from '#lib/url.ts';
 	import { resolve } from '$app/paths';
@@ -69,6 +71,13 @@
 				>{typicalBirthYear(found)}</a
 			>.
 		</p>
+		{#if found.trend}
+			<p class="trend">
+				<span class="badge">{TREND_LABEL[found.trend[0]]}</span>
+				{trendSentence(found)}
+				<a href="{resolve('/about')}#trends">How labels work</a>
+			</p>
+		{/if}
 	</header>
 
 	<section class="tiles" aria-label="Highlights">
@@ -135,6 +144,10 @@
 		<FamilySection name={data.name} family={data.family} />
 	{/if}
 
+	{#if found.sim}
+		<SimilarNames name={data.name} sex={main.sex} similar={found.sim} />
+	{/if}
+
 	<section class="details">
 		<h2>By sex</h2>
 		<div class="table-wrap">
@@ -189,7 +202,7 @@
 	</p>
 	{#if data.suggestions.length}
 		<h2>Did you mean…</h2>
-		<ul class="suggestions">
+		<ul class="pills">
 			{#each data.suggestions as row (row[0])}
 				<li><a href={resolve('/name/[name]', { name: row[0] })}>{row[0]}</a></li>
 			{/each}
@@ -206,7 +219,23 @@
 	.lede {
 		font-size: 1.15rem;
 		max-width: 60ch;
+		margin: 0 0 0.75rem;
+	}
+	.trend {
+		max-width: 80ch;
 		margin: 0 0 1.5rem;
+	}
+	.trend a {
+		white-space: nowrap;
+	}
+	.badge {
+		display: inline-block;
+		margin-right: 0.35rem;
+		padding: 0.15rem 0.7rem;
+		border: 1px solid var(--accent);
+		border-radius: 999px;
+		color: var(--accent);
+		font-weight: 700;
 	}
 	.tiles {
 		display: grid;
@@ -269,21 +298,6 @@
 	tbody th {
 		font-weight: 500;
 		color: var(--ink-2);
-	}
-	.suggestions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		list-style: none;
-		padding: 0;
-	}
-	.suggestions a {
-		display: inline-block;
-		padding: 0.35rem 0.9rem;
-		border-radius: 999px;
-		background: var(--accent-soft);
-		text-decoration: none;
-		font-weight: 600;
 	}
 	.retry {
 		max-width: 420px;

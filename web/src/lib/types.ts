@@ -36,7 +36,27 @@ export interface Series {
 export type NameData = Partial<Record<Sex, Series>> & {
 	/** The most common spelling in this name's family, if it has one. */
 	fam?: string;
+	/** A label for the name's history, and the year it hinges on. Very rare names don't have one. */
+	trend?: [kind: TrendKind, year: number];
+	/** Up to 8 names whose popularity rose and fell at the same times, most alike first. */
+	sim?: string[];
 };
+
+/** See describe() in src/babynames/trends.py. */
+export type TrendKind =
+	| 'classic'
+	| 'steady'
+	| 'rising'
+	| 'high'
+	| 'new'
+	| 'comeback'
+	| 'falling'
+	| 'past'
+	| 'era'
+	| 'fad'
+	| 'vintage'
+	| 'gone'
+	| 'flipped';
 
 /**
  * Spellings grouped as one name (families/*.json), most common first. The series add all the

@@ -204,3 +204,37 @@ test('a year outside the data shows a 404 message', async ({ page }) => {
 	await page.goto('/year/1700');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
 });
+
+test('a name page labels the trend and lists names with similar histories', async ({ page }) => {
+	await page.goto('/name/Jennifer');
+	await expect(page.getByText('Of its era', { exact: true })).toBeVisible();
+	await expect(page.getByText(/heyday in the mid-1970s/)).toBeVisible();
+
+	const similar = page.getByRole('region', { name: 'Similar histories' });
+	await expect(similar.getByRole('link', { name: 'Heather' })).toBeVisible();
+	await similar.getByRole('link', { name: /on one chart/ }).click();
+	await expect(page).toHaveURL(/\/compare\?n=Jennifer-F-0,/);
+	await expect(page.locator('.legend li')).toHaveCount(6);
+
+	await page.goto('/name/Leslie');
+	await expect(page.getByText(/mostly to boys until the .*, and mostly to girls since/)).toBeVisible();
+});
+
+test('charts and year pages explain incomplete early records and gaps', async ({ page }) => {
+	const early = page.getByText(/Before 1937 \(shaded\)/);
+	const gaps = page.getByText(/Breaks in a line/);
+	await page.goto('/name/Gertrude');
+	await expect(early).toBeVisible();
+	await expect(gaps).toBeVisible();
+	await page.goto('/name/Khaleesi'); // first listed in 2011, and every year since
+	await expect(page.getByRole('slider', { name: /by year/ })).toBeVisible();
+	await expect(early).toHaveCount(0);
+	await expect(gaps).toHaveCount(0);
+
+	const note = page.getByText(/Records from before 1937 are incomplete/);
+	await page.goto('/year/1920');
+	await expect(note).toBeVisible();
+	await page.goto('/year/1950');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('1950');
+	await expect(note).toHaveCount(0);
+});

@@ -165,7 +165,11 @@ def test_race_file(years, out):
     for sex in SEXES:
         assert len(race[sex]) == len(years)
         for yd, rows in zip(years, race[sex]):
-            assert [tuple(row) for row in rows] == list(yd.ranked[sex][:15])
+            assert [tuple(row[:2]) for row in rows] == list(yd.ranked[sex][:15])
+    # Ashley leapt into the 1983 list, so its 1982 count comes along.
+    ashley = next(row for row in race["F"][1983 - 1880] if row[0] == "Ashley")
+    assert ashley[2] == dict(years[1982 - 1880].ranked["F"])["Ashley"]
+    assert all(len(row) == 2 for row in race["F"][0])
 
 
 def test_known_values(out):

@@ -112,7 +112,7 @@ The heart of the app.
 - Biggest risers and fallers for that year, scored so that small wobbles in rare names don't crowd out real changes (§6.3).
 - Debut names: names appearing for the first time.
 - A "Born in ___?" entry point from the home page. This is a very personal and shareable hook.
-- **(P1, built in M3)** An animated bar-chart race of the top 10 across a chosen range of decades, at `/race?sex=M&from=1950&to=1990`. Bars show each name's share of that sex's babies, and the longest always fills the width. It has play/pause, three speeds and a year slider, and never starts by itself. With reduced motion it shows one still picture per year. Linked from the Years and Discover pages.
+- **(P1, built in M3)** An animated bar-chart race of the top 10 across a chosen range of decades, at `/race?sex=M&from=1950&to=1990`. The longest bar always fills the width. Beside each bar are up to three numbers, chosen with checkboxes (`?show=percent.count.perMillion`): the percentage of that sex's babies, the number of babies, and births per million. For each name, the number that changed most since the year before (in proportion) is bold. The two shares always change together, so births per million stands for both, and the choice is really between the count and the share: in the 1946 baby boom most names' counts jumped while their shares held steady. It has play/pause, three speeds and a year slider, and never starts by itself. With reduced motion it shows one still picture per year. Linked from the Years and Discover pages.
 
 ### 5.5 Trends & discoveries: `/discover` (P1)
 **Built in M2** as one prerendered page with seven sections. The letters section greys out letters that never reached 2% of girls or of boys in any year (counted separately for first and last letters). Below the chart, a bar per sex splits the letter's babies between its 8 most common names and all the others, in each sex's peak year or any year picked on the chart. The top 8 cover a median of 78% of a letter's babies in its peak year; listing every name isn't practical (girls' names ending in A: 7,973 in 2006). Average name length is part of the same section, and the "extinct" list needs a name's peak to be in 1920 or earlier.
@@ -212,7 +212,7 @@ Steps:
 | `years/{year}-{F,M}.json` | Every name for one year and sex in rank order, as `[name, count]`, plus the previous rank for the top 1,000 | median 27 KB, max 85 KB | Expanding a year list |
 | `stories.json` | The Discover page's lists, small charts, and letter and variety shares by year | 13 KB | Discover page (built into its HTML) |
 | `letters/{first,last}-{letter}.json` | The 8 most common names with that letter, plus totals, by sex and year (52 files) | max 12 KB | Picking a letter on the Discover page |
-| `race.json` | The 15 most common names per year and sex, as `[name, count]`. The race shows 10; the rest let names slide in and out | 20 KB | Opening the race |
+| `race.json` | The 15 most common names per year and sex, as `[name, count]`, plus the year before's count for names new to the list. The race shows 10; the rest let names slide in and out | 20 KB | Opening the race |
 | `games/decade.json` | 24 clue names per year and sex for Guess the Decade | 13 KB | Starting that game |
 
 Higher or Lower uses the `years/{year}.json` files, so it needs no data of its own.

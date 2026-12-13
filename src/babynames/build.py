@@ -216,6 +216,25 @@ def _year_names(yd: YearData, prev: YearData | None, sex: str) -> list[list]:
     ]
 
 
+def _race_years(years: list[YearData], sex: str) -> list[list]:
+    """Each year's top names for the race, as ``[name, count]`` in rank order.
+
+    The race compares each name with the year before. A name that wasn't in that year's list
+    has its earlier count added: ``[name, count, previous count]``, with 0 if it wasn't recorded.
+    """
+    out: list[list] = []
+    for i, yd in enumerate(years):
+        before = dict(years[i - 1].ranked[sex]) if i else {}
+        listed = {row[0] for row in out[-1]} if out else before
+        out.append(
+            [
+                [name, count] if i == 0 or name in listed else [name, count, before.get(name, 0)]
+                for name, count in yd.ranked[sex][:RACE_TOP_N]
+            ]
+        )
+    return out
+
+
 def _family_entry(members: list[str], series: dict[str, dict[str, Series]], years: list[YearData]) -> dict:
     """A family's members with their totals, and its combined history for each sex.
 
@@ -280,7 +299,7 @@ def build(
         shapes[name] = shape(by_sex, curve)
     similar = similar_names(shapes, leader_of)
     outputs["stories.json"] = _dumps(build_stories(years, series, curves, trends, leader_of))
-    outputs["race.json"] = _dumps({sex: [yd.ranked[sex][:RACE_TOP_N] for yd in years] for sex in SEXES})
+    outputs["race.json"] = _dumps({sex: _race_years(years, sex) for sex in SEXES})
     outputs["games/decade.json"] = _dumps(decade_clues(years, series, leader_of, quirks))
     for key, entry in letter_names(years).items():
         outputs[f"letters/{key}.json"] = _dumps(entry)

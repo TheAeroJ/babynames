@@ -70,18 +70,15 @@ Over HTTPS, as through Pangolin, the site also works offline: a service worker s
 
 ## Public site (Cloudflare Pages)
 
-The public copy is set up for Cloudflare Pages' free plan, at `names.jaredmiles.me`. `.github/workflows/site.yml` tests every pull request, and publishes `main` once the tests pass. It skips publishing until the setup below is done. The homelab copy isn't affected.
+The public copy is set up for Cloudflare Pages' free plan, at [names.jaredmiles.me](https://names.jaredmiles.me). `.github/workflows/site.yml` tests every pull request, and publishes `main` once the tests pass. To publish again without a change, open Actions → Site → Run workflow. The homelab copy isn't affected.
 
-One-time setup:
+How it was set up:
 
-1. **Create the project.** With a free Cloudflare account, run `npx wrangler login`, then `npx wrangler pages project create <project> --production-branch=main`. The site will also be reachable at `<project>.pages.dev`.
-2. **Create an API token** in the Cloudflare dashboard (My Profile → API Tokens → Create Custom Token) with one permission: Account → Cloudflare Pages → Edit.
-3. **Tell GitHub**, under the repository's Settings → Secrets and variables → Actions:
-   - Secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-   - Variables: `CLOUDFLARE_PROJECT` (the project name) and `SITE_URL` (`https://names.jaredmiles.me`)
-4. **Publish:** push to `main`, or re-run the latest "Site" run on `main`.
-5. **Connect the domain.** In the Cloudflare project, open Custom domains and add `names.jaredmiles.me`. *Then* add the CNAME record it shows (`names` → `<project>.pages.dev`) wherever the domain's DNS is managed. In the other order, the address shows an error.
-6. **Turn on analytics:** in the project, open Metrics and enable Web Analytics. It starts with the next publish, so re-run the workflow once more.
+1. **The project** was made with `npx wrangler login`, then `npx wrangler pages project create babynames --production-branch=main`. Its own address is `babynames-75c.pages.dev`. (`babynames.pages.dev` is somebody else's site.)
+2. **The API token** has one permission: Account → Cloudflare Pages → Edit. Tokens are managed in the Cloudflare dashboard under My Profile → API Tokens.
+3. **GitHub** keeps `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets of the `production` environment (Settings → Environments). Only the publishing job can read them.
+4. **The domain** was added in the Cloudflare project under Custom domains, *then* as a CNAME record from `names` to `babynames-75c.pages.dev`. DNS for jaredmiles.me is managed in Fastmail (Settings → Domains → Customize DNS). In the other order, the address shows an error.
+5. **Statistics** come from Web Analytics, turned on in the project under Metrics. Changes to it take effect the next time the site is published.
 
 `SITE_URL` also turns on link previews, the sitemap and the privacy note on the About page, so leave it unset for private copies. To try the Cloudflare version locally:
 

@@ -15,6 +15,16 @@ describe('compare URL state', () => {
 		expect(formatCompare(parseCompare(value))).toBe(value);
 	});
 
+	it('keeps a name and its whole family apart', () => {
+		const value = 'Aiden-M-0,Aiden-M-1-all';
+		expect(parseCompare(value)).toEqual([
+			{ name: 'Aiden', sex: 'M', slot: 0 },
+			{ name: 'Aiden', sex: 'M', slot: 1, all: true }
+		]);
+		expect(formatCompare(parseCompare(value))).toBe(value);
+		expect(parseCompare('aiden-M-all,Aiden-M-3-all')).toHaveLength(1);
+	});
+
 	it('normalizes case and fills in missing or clashing slots', () => {
 		expect(parseCompare('emma-F,LIAM-M-0,Noah-M-0')).toEqual([
 			{ name: 'Emma', sex: 'F', slot: 0 },

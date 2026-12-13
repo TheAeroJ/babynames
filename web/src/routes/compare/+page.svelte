@@ -5,7 +5,7 @@
 	import { formatCount, formatRank } from '#lib/format.ts';
 	import { dominantSex, sexStats } from '#lib/names.ts';
 	import { SEX_LABEL, type Sex } from '#lib/types.ts';
-	import { formatCompare, freeSlot, MAX_COMPARE, metricFrom, updateQuery, type CompareEntry } from '#lib/url.ts';
+	import { formatCompare, freeSlot, MAX_COMPARE, metricFrom, sameLine, updateQuery, type CompareEntry } from '#lib/url.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
@@ -16,17 +16,17 @@
 	let latestYear = $derived(data.meta.years[1]);
 	let lines = $derived(
 		data.lines.map((l) => ({
-			key: `${l.name}-${l.sex}`,
-			label: `${l.name} (${l.sex})`,
-			color: `var(--series-${l.slot + 1})`,
-			sex: l.sex,
-			series: l.series,
-			entry: { name: l.name, sex: l.sex, slot: l.slot },
+			...l,
+			key: formatCompare([l.entry]),
+			// Short, to fit at the end of a line on a phone. A note under the chart explains the "+".
+			label: `${l.entry.name}${l.entry.all ? '+' : ''} (${l.entry.sex})`,
+			color: `var(--series-${l.entry.slot + 1})`,
+			sex: l.entry.sex,
 			stats: sexStats(l.series, data.meta)
 		}))
 	);
 	let missing = $derived(
-		data.entries.filter((e) => !data.lines.some((l) => l.name === e.name && l.sex === e.sex))
+		data.entries.filter((e) => !data.lines.some((l) => l.entry === e))
 	);
 	let full = $derived(data.entries.length >= MAX_COMPARE);
 	let message = $state('');
@@ -43,7 +43,8 @@
 			return;
 		}
 		// Prefer the sex the name is most often given to, unless that one's already on the chart.
-		const has = (sex: Sex) => data.entries.some((e) => e.name === name && e.sex === sex);
+		const has = (sex: Sex) => 
+			data.entries.some((e) => sameLine(e, { name, sex, slot: 0 }));
 		const preferred = dominantSex(found);
 		const other: Sex = preferred === 'F' ? 'M' : 'F';
 		const sex = !has(preferred) ? preferred : found[other] && !has(other) ? other : null;
@@ -56,12 +57,27 @@
 	}
 
 	function remove(entry: CompareEntry) {
-		setEntries(data.entries.filter((e) => !(e.name === entry.name && e.sex === entry.sex)));
+		message = '';
+		setEntries(data.entries.filter((e) => e !== entry));
+	}
+
+	/** Switch a line between one spelling and its whole family. */
+	function toggleAll({ entry, leader }: (typeof lines)[number]) {
+		const next = { ...entry, all: !entry.all };
+		// Aidan and Aiden share a family, so with all spellings they'd be the same line twice.
+		const taken = lines.some(
+			(l) =>
+				l.entry !== entry &&
+				(sameLine(l.entry, next) || (next.all && l.entry.all && l.leader === leader && l.sex === entry.sex))
+		);
+		message = taken ? `${next.all ? `All spellings of ${entry.name}` : entry.name} already on the chart.` : '';
+		if (!taken) setEntries(data.entries.map((e) => (e === entry ? next : e)));
 	}
 
 	const examples = [
 		{ label: 'Jennifer, Jessica and Ashley', n: 'Jennifer-F-0,Jessica-F-1,Ashley-F-2' },
 		{ label: 'Leslie: female vs male', n: 'Leslie-F-1,Leslie-M-0' },
+		{ label: 'Aiden: one spelling vs all of them', n: 'Aiden-M-0,Aiden-M-1-all' },
 		{ label: 'Mary vs Olivia', n: 'Mary-F-0,Olivia-F-1' },
 		{ label: 'John, Michael and Liam', n: 'John-M-0,Michael-M-1,Liam-M-2' }
 	];
@@ -81,6 +97,16 @@
 				<span class="key" style:color={l.color}></span>
 				<a href={resolve('/name/[name]', { name: l.entry.name })}>{l.entry.name}</a>
 				<span class="muted">{SEX_LABEL[l.sex]}</span>
+				{#if l.leader}
+					<!-- aria-pressed makes this a toggle button: screen readers say whether it's on. -->
+					<button
+						type="button"
+						class="all"
+						aria-pressed={l.entry.all}
+						aria-label="All spellings of {l.entry.name} ({l.sex})"
+						onclick={() => toggleAll(l)}>All spellings</button
+					>
+				{/if}
 				<button type="button" aria-label="Remove {l.label}" onclick={() => remove(l.entry)}>×</button>
 			</li>
 		{/each}
@@ -104,6 +130,12 @@
 			meta={data.meta}
 			bind:metric={() => metric, (m) => updateQuery(page.url, { m: m === 'perMillion' ? null : m })}
 		/>
+		{#if lines.some((l) => l.entry.all)}
+			<p class="muted note">
+				<strong>+</strong> means all of a name's spellings, counted as one name. Its rank is where that
+				total would place among single spellings. <a href={resolve('/about')}>How spellings are grouped</a>
+			</p>
+		{/if}
 	</section>
 
 	<div class="table-wrap">
@@ -120,7 +152,8 @@
 			<tbody>
 				{#each lines as l (l.key)}
 					<tr>
-						<th scope="row"><span class="key" style:color={l.color}></span>{l.label}</th>
+						<th scope="row"><span class="key" style:color={l.color}></span>{l.label}
+							{#if l.spellings}<span class="muted">{l.spellings} spellings</span>{/if}</th>
 						<td class="r num">{formatCount(l.stats.total)}</td>
 						<td class="r num">{l.stats.peak.year}</td>
 						<td class="r num">{formatRank(l.stats.bestRank.rank)}</td>
@@ -189,6 +222,29 @@
 	.chip button:hover {
 		background: var(--accent-soft);
 		color: var(--ink);
+	}
+	.chip .all {
+		width: auto;
+		padding: 0 0.6rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		font-size: 0.8rem;
+	}
+	.chip .all[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent);
+		color: var(--surface);
+		font-weight: 600;
+	}
+	.note {
+		margin: 0.75rem 0 0;
+		font-size: 0.875rem;
+	}
+	tbody th .muted {
+		display: inline-block;
+		margin-left: 0.35rem;
+		font-size: 0.85rem;
+		font-weight: 400;
 	}
 	.add {
 		width: 220px;

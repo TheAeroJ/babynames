@@ -9,6 +9,7 @@ Output layout (see docs/DESIGN.md §6.3), all paths relative to the output direc
     families/{prefix}.json  spelling-variant families, sharded like names/
     years/{year}.json       top 100, climbers, fallers and debuts for one year
     stories.json            the stories on the Discover page (see stories.py)
+    games/decade.json       name clues for the Guess the Decade game (see games.py)
     letters/{first,last}-{letter}.json  the names behind a letter's share, year by year
     years/{year}-{sex}.json every name listed for that year and sex, in rank order
 
@@ -40,6 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .families import Overrides, describe_changes, group, name_stats
+from .games import decade_clues
 from .ingest import SEXES, YearData
 from .quirks import Quirks
 from .stories import build_stories, letter_names
@@ -276,6 +278,7 @@ def build(
         shapes[name] = shape(by_sex, curve)
     similar = similar_names(shapes, leader_of)
     outputs["stories.json"] = _dumps(build_stories(years, series, curves, trends, leader_of))
+    outputs["games/decade.json"] = _dumps(decade_clues(years, series, leader_of, quirks))
     for key, entry in letter_names(years).items():
         outputs[f"letters/{key}.json"] = _dumps(entry)
 

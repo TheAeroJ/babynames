@@ -11,7 +11,7 @@
 import { asset } from '$app/paths';
 import type { AssetPath } from '$app/types';
 import { shardFor } from './names';
-import type { Family, LetterNames, Meta, NameData, SearchRow, Sex, Stories, YearNameRow, YearSummary } from './types';
+import type { DecadeClues, Family, LetterNames, Meta, NameData, SearchRow, Sex, Stories, YearNameRow, YearSummary } from './types';
 
 type Fetch = typeof fetch;
 
@@ -92,6 +92,11 @@ export async function loadStories(fetch: Fetch): Promise<Stories> {
 export async function loadLetterNames(fetch: Fetch, end: 'first' | 'last', letter: string): Promise<LetterNames> {
 	const meta = await loadMeta(fetch);
 	return getJson<LetterNames>(fetch, `letters/${end}-${letter}.json`, meta.version);
+}
+
+export async function loadDecadeClues(fetch: Fetch): Promise<DecadeClues> {
+	const meta = await loadMeta(fetch);
+	return getJson<DecadeClues>(fetch, 'games/decade.json', meta.version);
 }
 
 /** Every name starting with `letter`, alphabetically. */

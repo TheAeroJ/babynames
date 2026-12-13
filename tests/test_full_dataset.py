@@ -151,6 +151,15 @@ def test_discover_stories(out):
     assert round(1000 * names["total"][i] / total) == boys_n[i]
 
 
+def test_decade_clues(out):
+    clues = json.loads((out / "games/decade.json").read_text())
+    for sex in SEXES:
+        assert len(clues[sex]) == 146
+        assert all(len(set(names)) == 24 for names in clues[sex])
+    strong = clues["F"][1950 - 1880][: clues["strong"]]
+    assert "Linda" in strong and "Elizabeth" not in strong
+
+
 def test_known_values(out):
     y1880 = json.loads((out / "years/1880.json").read_text())
     assert y1880["top"]["F"][0] == ["Mary", 7065, None]

@@ -87,6 +87,7 @@
 	<p>
 		<a href={resolve('/year/[year]', { year: '1950' })}>The names of 1950 →</a>
 		<a href={resolve('/year/[year]', { year: String(last) })}>The names of {last} →</a>
+		<a href={resolve('/race')}>Watch the top 10 race →</a>
 	</p>
 </section>
 

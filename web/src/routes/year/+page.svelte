@@ -29,6 +29,7 @@
 
 <h1>Pick a year</h1>
 <p class="muted">The top names, biggest movers, and brand-new names for every year since {data.meta.years[0]}.</p>
+<p><a href={resolve('/race')}>Or watch the top 10 race through all of them →</a></p>
 
 <div class="decades">
 	{#each decades as [decade, years] (decade)}

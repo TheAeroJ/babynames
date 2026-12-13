@@ -11,6 +11,7 @@
 import { asset } from '$app/paths';
 import type { AssetPath } from '$app/types';
 import { shardFor } from './names';
+import type { RaceYears } from './race';
 import type { DecadeClues, Family, LetterNames, Meta, NameData, SearchRow, Sex, Stories, YearNameRow, YearSummary } from './types';
 
 type Fetch = typeof fetch;
@@ -92,6 +93,12 @@ export async function loadStories(fetch: Fetch): Promise<Stories> {
 export async function loadLetterNames(fetch: Fetch, end: 'first' | 'last', letter: string): Promise<LetterNames> {
 	const meta = await loadMeta(fetch);
 	return getJson<LetterNames>(fetch, `letters/${end}-${letter}.json`, meta.version);
+}
+
+/** The most common names of every year, for the animated race. */
+export async function loadRace(fetch: Fetch): Promise<Record<Sex, RaceYears>> {
+	const meta = await loadMeta(fetch);
+	return getJson<Record<Sex, RaceYears>>(fetch, 'race.json', meta.version);
 }
 
 export async function loadDecadeClues(fetch: Fetch): Promise<DecadeClues> {

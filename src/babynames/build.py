@@ -9,6 +9,7 @@ Output layout (see docs/DESIGN.md §6.3), all paths relative to the output direc
     families/{prefix}.json  spelling-variant families, sharded like names/
     years/{year}.json       top 100, climbers, fallers and debuts for one year
     stories.json            the stories on the Discover page (see stories.py)
+    race.json               the top names of every year, for the animated race
     games/decade.json       name clues for the Guess the Decade game (see games.py)
     letters/{first,last}-{letter}.json  the names behind a letter's share, year by year
     years/{year}-{sex}.json every name listed for that year and sex, in rank order
@@ -53,6 +54,7 @@ SOURCE_VINTAGE = "2026-03-01"
 
 SEARCH_TOP_N = 10_000
 YEAR_TOP_N = 100
+RACE_TOP_N = 15  # the race shows 10; the extra names are on their way in or out
 MOVERS_N = 10
 MOVERS_MAX_RANK = 1000  # only names ranked this high in either year count as movers
 # Uncompressed size before a 2-letter shard is split by its third letter, and so on.
@@ -278,6 +280,7 @@ def build(
         shapes[name] = shape(by_sex, curve)
     similar = similar_names(shapes, leader_of)
     outputs["stories.json"] = _dumps(build_stories(years, series, curves, trends, leader_of))
+    outputs["race.json"] = _dumps({sex: [yd.ranked[sex][:RACE_TOP_N] for yd in years] for sex in SEXES})
     outputs["games/decade.json"] = _dumps(decade_clues(years, series, leader_of, quirks))
     for key, entry in letter_names(years).items():
         outputs[f"letters/{key}.json"] = _dumps(entry)

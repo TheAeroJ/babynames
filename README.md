@@ -12,6 +12,7 @@ A fast, lightweight web app for exploring 146 years (1880–2025) of U.S. baby-n
 | `data/name_families_gold.toml` | Hand-labeled spelling-variant families, used to test name grouping |
 | `data/record_quirks.toml` | Placeholders and cut-off names to keep out of the risers, fallers and new-name lists |
 | `web/` | SvelteKit frontend |
+| `deploy/cloudflare/`, `.github/workflows/site.yml` | Public site (Cloudflare Pages), and tests on every pull request |
 | `deploy/Caddyfile`, `Dockerfile`, `compose.yaml` | Homelab deployment (Caddy in Docker, behind Pangolin) |
 | `tests/` | Pipeline tests (`uv run pytest`) |
 
@@ -67,6 +68,29 @@ Then point a Pangolin resource at that port. To run the end-to-end tests against
 
 Over HTTPS, as through Pangolin, the site also works offline: a service worker saves the main pages and everything a visitor opens. Browsers don't allow that on a plain `http://` address, except `localhost`.
 
+## Public site (Cloudflare Pages)
+
+The public copy is set up for Cloudflare Pages' free plan, at `names.jaredmiles.me`. `.github/workflows/site.yml` tests every pull request, and publishes `main` once the tests pass. It skips publishing until the setup below is done. The homelab copy isn't affected.
+
+One-time setup:
+
+1. **Create the project.** With a free Cloudflare account, run `npx wrangler login`, then `npx wrangler pages project create <project> --production-branch=main`. The site will also be reachable at `<project>.pages.dev`.
+2. **Create an API token** in the Cloudflare dashboard (My Profile → API Tokens → Create Custom Token) with one permission: Account → Cloudflare Pages → Edit.
+3. **Tell GitHub**, under the repository's Settings → Secrets and variables → Actions:
+   - Secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+   - Variables: `CLOUDFLARE_PROJECT` (the project name) and `SITE_URL` (`https://names.jaredmiles.me`)
+4. **Publish:** push to `main`, or re-run the latest "Site" run on `main`.
+5. **Connect the domain.** In the Cloudflare project, open Custom domains and add `names.jaredmiles.me`. *Then* add the CNAME record it shows (`names` → `<project>.pages.dev`) wherever the domain's DNS is managed. In the other order, the address shows an error.
+6. **Turn on analytics:** in the project, open Metrics and enable Web Analytics. It starts with the next publish, so re-run the workflow once more.
+
+`SITE_URL` also turns on link previews, the sitemap and the privacy note on the About page, so leave it unset for private copies. To try the Cloudflare version locally:
+
+```sh
+(cd web && SITE_URL=https://names.jaredmiles.me npm run build)
+deploy/cloudflare/prepare.sh web/build
+npx wrangler pages dev web/build
+```
+
 ## Adding a new year of data (manual)
 
 1. Download the national data from SSA and copy **all** of its `yobYYYY.txt` files into `names/`, replacing the old ones (SSA revises earlier years in each release). Replace `NationalReadMe.pdf` too. SSA blocks command-line downloads, so use a browser.
@@ -74,4 +98,4 @@ Over HTTPS, as through Pangolin, the site also works offline: a service worker s
 3. Run `uv run babynames build`. It fails loudly if the new file's format differs.
 4. Run `uv run pytest`. Update the totals hard-coded in `tests/test_full_dataset.py` after confirming the new numbers.
 5. Look at the new year's "On the move" lists. If anything there isn't a real name, add it to `data/record_quirks.toml`.
-6. Redeploy with `docker compose up -d --build`.
+6. Redeploy the homelab copy with `docker compose up -d --build`. The public site publishes itself when the change reaches `main`.

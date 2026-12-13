@@ -266,7 +266,12 @@ Higher or Lower uses the `years/{year}.json` files, so it needs no data of its o
 - Deploying is manual: `babynames build && npm run build && docker compose up -d --build`. The deploy steps are documented in the README.
 - Keep the site's base path configurable (SvelteKit `paths.base`) so it can run under a subpath such as `homelab.local/names/`.
 
-**Phase 2 (later): public hosting.** Any static host works, such as Cloudflare Pages, Netlify, GitHub Pages, or S3+CloudFront. Moving should not require code changes, so nothing should depend on homelab-only behavior.
+**Phase 2 (M4): public hosting on Cloudflare Pages.** Chosen because it's free, its limits page lists no bandwidth cap, it allows the headers and rewrites the site needs, and includes free, cookieless visitor statistics (D3).
+- GitHub Pages was the main alternative. It also supports custom domains, but has no visitor statistics for sites, no control over caching, and answers name pages with a 404 status.
+- Cloudflare recommends its newer Workers hosting for new sites, but that needs the whole domain's nameservers moved to Cloudflare. Pages needs only one CNAME record for a subdomain. Moving later would be easy.
+- GitHub Actions tests each change, then uploads the finished build, so the Python and Node versions stay under our control. `deploy/cloudflare/` holds the rewrites and headers that match the Caddyfile.
+- The build reads `SITE_URL`. When set, pages get link-preview tags, `sitemap.xml` is filled in, and the About page explains the statistics. The homelab build leaves it empty.
+- Name pages share one general link preview. Individual ones would need a file per name (over 100,000, and the free plan allows 20,000), or a small function at Cloudflare.
 
 Requirements in both phases:
 - Serve the precompressed `.zst`/`.gz` files with the correct `Content-Encoding`.
@@ -332,8 +337,8 @@ Requirements in both phases:
 | # | Topic | Decision |
 |---|---|---|
 | D1 | Framework | SvelteKit (Svelte 5) with a static adapter. The code should double as a way to learn Svelte (§6.4). |
-| D2 | Hosting | Start in the homelab for family and friends (Docker + Caddy); move to public hosting later (§6.5). |
-| D3 | Analytics | Low priority (P2). If added, use a cookieless, self-hosted tool. |
+| D2 | Hosting | Start in the homelab for family and friends (Docker + Caddy); public hosting on Cloudflare Pages from M4 (§6.5). |
+| D3 | Analytics | Cloudflare Web Analytics on the public site only (M4): free and cookieless. Replaces the earlier plan for a self-hosted tool. |
 | D4 | Living-population estimates | Deferred as a reach goal because there is no data source yet (§12). |
 | D5 | Spelling variants | Group algorithmically, with manual overrides (§5.8). |
 | D6 | Sex labels | Female / Male. |

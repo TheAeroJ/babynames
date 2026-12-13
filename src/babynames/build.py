@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .ingest import SEXES, YearData
+from .quirks import Quirks
 
 SCHEMA_VERSION = 1
 # Update this by hand during each manual data refresh. It is the "as of" date in NationalReadMe.pdf.
@@ -137,7 +138,9 @@ def change_score(count: int, total: int, prev_count: int, prev_total: int) -> fl
     return (count / total - prev_count / prev_total) / chance if chance else 0.0
 
 
-def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[str, str], int]) -> dict:
+def _year_summary(
+    yd: YearData, prev: YearData | None, first_year: dict[tuple[str, str], int], quirks: Quirks
+) -> dict:
     out: dict = {
         "year": yd.year,
         "total": {sex: yd.total(sex) for sex in SEXES},
@@ -165,7 +168,9 @@ def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[st
         scores = {
             name: change_score(now[name], total, before[name], prev_total)
             for name in now
-            if name in before and min(cur_rank[name], prev_rank[name]) <= MOVERS_MAX_RANK
+            if name in before
+            and min(cur_rank[name], prev_rank[name]) <= MOVERS_MAX_RANK
+            and not quirks.hides(name, sex, yd.year)
         }
         climbers = sorted((n for n in scores if scores[n] > 0), key=lambda n: (-scores[n], n))
         fallers = sorted((n for n in scores if scores[n] < 0), key=lambda n: (scores[n], n))
@@ -174,7 +179,9 @@ def _year_summary(yd: YearData, prev: YearData | None, first_year: dict[tuple[st
 
         # Rows are already in rank order, so the first matches are the biggest debuts.
         out["debuts"][sex] = [
-            [name, count] for name, count in rows if first_year[(name, sex)] == yd.year
+            [name, count]
+            for name, count in rows
+            if first_year[(name, sex)] == yd.year and not quirks.hides(name, sex, yd.year)
         ][:MOVERS_N]
     return out
 
@@ -201,7 +208,7 @@ class BuildReport:
     version: str
 
 
-def build(years: list[YearData], out_dir: Path) -> BuildReport:
+def build(years: list[YearData], out_dir: Path, quirks: Quirks = Quirks()) -> BuildReport:
     _prepare_out_dir(out_dir)
     series = build_series(years)
     outputs: dict[str, str] = {}  # relative path -> JSON text
@@ -232,7 +239,7 @@ def build(years: list[YearData], out_dir: Path) -> BuildReport:
     first_year = {(name, sex): s.y0 for name, by_sex in series.items() for sex, s in by_sex.items()}
     for i, yd in enumerate(years):
         prev = years[i - 1] if i else None
-        outputs[f"years/{yd.year}.json"] = _dumps(_year_summary(yd, prev, first_year))
+        outputs[f"years/{yd.year}.json"] = _dumps(_year_summary(yd, prev, first_year, quirks))
         for sex in SEXES:
             outputs[f"years/{yd.year}-{sex}.json"] = _dumps(_year_names(yd, prev, sex))
 

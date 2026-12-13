@@ -43,6 +43,12 @@
 			<strong>Exact spellings.</strong> Aiden, Aidan and Ayden are counted as separate names.
 		</li>
 		<li>
+			<strong>A few entries that aren't really names.</strong> Some are stand-ins such as “Infant”,
+			“Unnamed” and “Unknown”. Others were cut short: in 1989, some names stop after eight letters,
+			so 1,082 boys are listed as “Christop”. We show these as they appear in the source, but leave
+			them out of the risers, fallers and new names on the year pages.
+		</li>
+		<li>
 			<strong>Female and male only.</strong> That's how the source records sex.
 		</li>
 	</ul>

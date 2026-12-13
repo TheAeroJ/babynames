@@ -125,6 +125,15 @@ test('the biggest risers are real changes, shown as a share of births', async ({
 	await expect(male.getByRole('link', { name: 'Eddy', exact: true })).toHaveCount(0);
 });
 
+test('names cut short in the records are not listed as new', async ({ page }) => {
+	await page.goto('/year/1989');
+	await expect(page.getByRole('heading', { name: 'New this year' })).toHaveCount(2);
+	await expect(page.getByRole('link', { name: 'Christop', exact: true })).toHaveCount(0);
+	// The name itself is still there to look up, as the source has it.
+	await page.goto('/name/Christop');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Christop');
+});
+
 test('a year list expands to every name, filters, and survives going back', async ({ page }) => {
 	await page.goto('/year/2025', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'All 17,297' }).click();

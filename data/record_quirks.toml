@@ -1,0 +1,35 @@
+# Entries in the SSA files that say more about record-keeping than about what parents chose.
+# They are left out of the "On the move" lists on the year pages (risers, fallers, new names).
+# Nothing else changes: their counts, ranks, search results and name pages match the source.
+#
+# This list is checked by hand. When adding a year of data, look at its "On the move" lists
+# and add anything that isn't a real choice of name.
+
+# Stand-ins used when a baby had no name on record. Left out in every year, for both sexes.
+# Not listed, because they can be real names: Son, Na, Mister, Master, Minor.
+placeholders = [
+  "Baby", "Babyboy", "Babygirl", "Boy", "Child", "Female", "Fnu", "Girl", "Infant",
+  "Infantboy", "Infantgirl", "Infantof", "Male", "Name", "Newborn", "Noname", "Not",
+  "Notnamed", "Unk", "Unknown", "Unnamed",
+]
+
+# Names cut off at a fixed length in one year's file, e.g. "Christop" for Christopher: 1,082
+# births in 1989, none in 1988 or 1990. They distort two comparisons, with the year before
+# and with the year after, so they are left out of both years' lists and no others.
+#
+# An entry belongs here if it is exactly 8 letters, has at least 8 births and at least twice
+# as many as in the surrounding years, and is the start of a more common longer name. Some
+# (Christin, Stephani) are also real names; their 1989 spike still isn't.
+[[truncated]]
+year = 1989
+F = [
+  "Alexandr", "Anastasi", "Annemari", "Antoinet", "Bernadet", "Cassandr", "Cassondr",
+  "Catherin", "Charlott", "Christin", "Chrystin", "Constanc", "Dominiqu", "Elizabet",
+  "Francesc", "Gabriell", "Geneviev", "Jacqueli", "Jacquely", "Kassandr", "Katharin",
+  "Katherin", "Madelein", "Nicolett", "Rosemari", "Stephani",
+]
+M = [
+  "Alejandr", "Alexande", "Christia", "Christop", "Demetriu", "Francisc",
+  "Johnatha", "Johnatho", "Kristofe", "Kristoph", "Mackenzi", "Nathanie", "Salvator",
+  "Sebastia",
+]

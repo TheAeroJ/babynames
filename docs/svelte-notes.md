@@ -43,6 +43,7 @@ A value calculated from other reactive values, and recalculated automatically wh
 ### 6. Bindings: `bind:`
 - `bind:value={query}` keeps a variable and an input in sync, in both directions (`SearchBox.svelte`).
 - `bind:group` does the same for a set of radio buttons (`MetricToggle.svelte`).
+- `bind:this={dialog}` stores the element itself, to call its own methods. `ShareCard.svelte` uses it for `dialog.showModal()`.
 - `bind:clientWidth={width}` gives you an element's measured width, which the chart uses to resize itself (`LineChart.svelte`).
 - **Binding to a component prop** requires the child to mark the prop with `$bindable()` (`MetricToggle.svelte`, `NameChart.svelte`).
 - **Function bindings:** `bind:metric={() => metric, (m) => updateQuery(...)}` take a getter and a setter. The name page uses one so the chart's metric is read from the URL and written back to it (`routes/name/[name]/+page.svelte`).

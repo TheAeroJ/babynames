@@ -360,3 +360,18 @@ test('comparing from a combined name page keeps all its spellings', async ({ pag
 	await page.goto('/compare?n=Christop-M-0,Christop-M-1-all');
 	await expect(page.getByRole('list', { name: 'Names on the chart' }).getByRole('listitem')).toHaveCount(1);
 });
+
+test('the footer credits the author and the data on every page', async ({ page }) => {
+	for (const path of ['/', '/name/Mary']) {
+		await page.goto(path);
+		const footer = page.getByRole('contentinfo');
+		await expect(footer).toContainText(/© 20\d\d Jared Miles/);
+		await expect(footer.getByRole('link', { name: 'Photography' })).toHaveAttribute(
+			'href',
+			'https://www.jaredmilesphoto.com'
+		);
+		await expect(footer.getByRole('link', { name: 'LinkedIn' })).toBeVisible();
+		await expect(footer.getByRole('link', { name: 'GitHub' })).toBeVisible();
+		await expect(footer.getByRole('link', { name: 'About the data' })).toBeVisible();
+	}
+});

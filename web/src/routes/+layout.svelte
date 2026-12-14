@@ -3,6 +3,7 @@
 	// as a *snippet* (a reusable chunk of markup), and `{@render children()}` places it.
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import Footer from '#lib/components/Footer.svelte';
 	import SearchBox from '#lib/components/SearchBox.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -50,12 +51,7 @@
 	{@render children()}
 </main>
 
-<footer>
-	<div class="inner muted">
-		Data: U.S. Social Security Administration, names given to at least 5 babies of a sex in a year.
-		<a href={resolve('/about')}>About the data</a>
-	</div>
-</footer>
+<Footer />
 
 <style>
 	.skip {
@@ -128,10 +124,5 @@
 		margin: 0 auto;
 		padding: 1.5rem 16px 3rem;
 		min-height: 70vh;
-	}
-
-	footer {
-		border-top: 1px solid var(--line);
-		font-size: 0.875rem;
 	}
 </style>

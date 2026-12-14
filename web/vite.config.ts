@@ -7,6 +7,9 @@ import { sveltekit } from '@sveltejs/kit/vite';
 const base = (process.env.BASE_PATH ?? '') as '' | `/${string}`;
 
 export default defineConfig({
+	// The year in the footer's copyright line. Vite swaps the name for the number during the build,
+	// so the saved HTML and the browser always agree on it.
+	define: { __BUILD_YEAR__: JSON.stringify(new Date().getFullYear()) },
 	plugins: [
 		sveltekit({
 			compilerOptions: {
